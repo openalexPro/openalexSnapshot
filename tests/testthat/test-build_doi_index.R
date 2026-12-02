@@ -11,7 +11,7 @@ test_that("build_doi_index() mirrors the _id_idx schema plus the DOI", {
   d <- as.data.frame(arrow::read_parquet(idx))
   expect_equal(names(d),
                c("doi", "id", "id_block", "parquet_file", "file_row_number"))
-  expect_equal(d$id_block, .oas_id_block(d$id))
+  expect_equal(d$id_block, openalexEcosystemCore::eco_id_block(d$id))
   expect_equal(unique(d$parquet_file),
                "works/updated_date=2020-01-01/part_0000.parquet")
 })
@@ -50,7 +50,7 @@ test_that("the SQL and R DOI normalisers agree on every indexed DOI", {
   d <- as.data.frame(arrow::read_parquet(idx))
 
   m <- merge(
-    data.frame(id = src$id, r_key = .oas_normalize_doi(src$doi),
+    data.frame(id = src$id, r_key = eco_normalize_doi(src$doi),
                stringsAsFactors = FALSE),
     d[, c("id", "doi")], by = "id"
   )
@@ -60,7 +60,7 @@ test_that("the SQL and R DOI normalisers agree on every indexed DOI", {
 
 test_that("a SICI DOI containing < > [ ] resolves", {
   # Regression anchor. openalexPro::extract_doi() used to truncate these, which
-  # is why the index key uses .oas_normalize_doi() instead.
+  # is why the index key uses eco_normalize_doi() instead.
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
   idx <- build_doi_index(corpus_dir = corpus, verbose = FALSE)

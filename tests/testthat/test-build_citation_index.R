@@ -143,7 +143,7 @@ test_that("a native VARCHAR[] referenced_works gives the same edges as JSON", {
   arrow::write_parquet(src, file.path(works2, "part_0000.parquet"))
 
   corpus2 <- file.path(tmp2, "parquet", "works")
-  con <- .oas_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
+  con <- eco_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   expect_equal(
     .oas_refs_expr(con, .oas_corpus_files(corpus2))$enc,
     "native_list"

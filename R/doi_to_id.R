@@ -49,21 +49,21 @@ doi_to_id <- function(doi,
   .oas_require_index(index_file, "doi", "build_doi_index",
                      hint_val = if (!is.null(root_dir)) root_dir else NULL)
 
-  key <- .oas_normalize_doi(doi)
+  key <- eco_normalize_doi(doi)
   if (isTRUE(verbose)) message("Resolving ", length(unique(key)), " DOI(s) ...")
 
-  con <- .oas_con()
+  con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
 
   hits <- DBI::dbGetQuery(con, paste0(
     "SELECT doi, any_value(id) AS id FROM read_parquet(",
-    .oas_sql_str(.oas_fwd(index_file)), ") WHERE doi IN (",
-    paste(.oas_sql_str(unique(key)), collapse = ", "), ") GROUP BY doi"
+    eco_sql_str(.oas_fwd(index_file)), ") WHERE doi IN (",
+    paste(eco_sql_str(unique(key)), collapse = ", "), ") GROUP BY doi"
   ))
 
   out <- data.frame(doi_input = as.character(doi), doi = key,
                     stringsAsFactors = FALSE)
-  out$id <- .oas_bare_id(hits$id[match(out$doi, hits$doi)])
+  out$id <- eco_oa_id(hits$id[match(out$doi, hits$doi)])
   out
 }
 

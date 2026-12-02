@@ -163,7 +163,7 @@ build_citation_index <- function(root_dir = NULL,
   dir.create(shards_dir, recursive = TRUE, showWarnings = FALSE)
   dir.create(done_dir,   recursive = TRUE, showWarnings = FALSE)
 
-  sniff_con <- .oas_con()
+  sniff_con <- eco_con()
   refs <- tryCatch(.oas_refs_expr(sniff_con, files, alias = "w"),
                    finally = DBI::dbDisconnect(sniff_con, shutdown = TRUE))
 
@@ -217,7 +217,7 @@ build_citation_index <- function(root_dir = NULL,
         # Each worker needs its OWN DuckDB spill directory. Concurrent DuckDB
         # instances sharing one temp_directory write colliding
         # duckdb_temp_storage_*.tmp files and corrupt each other's spill.
-        wcon <- .oas_con(memory_limit = memory_limit,
+        wcon <- eco_con(memory_limit = memory_limit,
                          temp_dir = file.path(temp_dir, "duckdb", tag),
                          threads = wthreads, preserve_order = FALSE)
         on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
@@ -262,7 +262,7 @@ build_citation_index <- function(root_dir = NULL,
       partial <- list.files(shards_dir, pattern = paste0("^", tag, "_"),
                             recursive = TRUE, full.names = TRUE)
       if (length(partial)) unlink(partial)
-      rcon <- .oas_con(memory_limit = retry_memory_limit,
+      rcon <- eco_con(memory_limit = retry_memory_limit,
                        temp_dir = file.path(temp_dir, "duckdb", tag),
                        threads = NULL, preserve_order = FALSE)
       DBI::dbExecute(rcon, "SET partitioned_write_max_open_files = 512")
@@ -309,21 +309,21 @@ build_citation_index <- function(root_dir = NULL,
         # min/max on cited_id -- the whole basis of the fast lookup -- become
         # useless. It is deliberately FALSE in Stage 1, where order is
         # irrelevant.
-        wcon <- .oas_con(memory_limit = memory_limit,
+        wcon <- eco_con(memory_limit = memory_limit,
                          temp_dir = file.path(temp_dir, "duckdb", b),
                          threads = wthreads, preserve_order = TRUE)
         on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
 
-        src <- .oas_sql_str(paste0(.oas_fwd(file.path(shards_dir, b)), "/*.parquet"))
+        src <- eco_sql_str(paste0(.oas_fwd(file.path(shards_dir, b)), "/*.parquet"))
         DBI::dbExecute(wcon, paste0(
           "COPY (SELECT DISTINCT cited_id, citing_id FROM read_parquet(", src,
           ", hive_partitioning = false) ORDER BY cited_id, citing_id) TO ",
-          .oas_sql_str(.oas_fwd(out_file)),
+          eco_sql_str(.oas_fwd(out_file)),
           " (FORMAT PARQUET, COMPRESSION ", comp, ", ROW_GROUP_SIZE 200000)"
         ))
         n <- DBI::dbGetQuery(wcon, paste0(
           "SELECT count(*) AS n FROM read_parquet(",
-          .oas_sql_str(.oas_fwd(out_file)), ")"))$n[[1L]]
+          eco_sql_str(.oas_fwd(out_file)), ")"))$n[[1L]]
         p()
         n
       }, future.seed = TRUE))
@@ -377,15 +377,15 @@ build_citation_index <- function(root_dir = NULL,
     "   'https://openalex.org/W' || substr(r.ref, position('/W' IN r.ref) + 2) AS cited_id, ",
     "   'https://openalex.org/W' || substr(w.id , position('/W' IN w.id ) + 2) AS citing_id, ",
     "   TRY_CAST(substr(r.ref, position('/W' IN r.ref) + 2) AS UBIGINT) AS cited_num ",
-    " FROM read_parquet(", .oas_sql_paths(files),
+    " FROM read_parquet(", eco_sql_list(files, paths = TRUE),
     ", hive_partitioning = false) AS w, ",
     " LATERAL UNNEST(", refs_expr, ") AS r(ref) ",
     " WHERE w.referenced_works IS NOT NULL) ",
     "WHERE cited_num IS NOT NULL AND citing_id IS NOT NULL",
-    ") TO ", .oas_sql_str(.oas_fwd(shards_dir)),
+    ") TO ", eco_sql_str(.oas_fwd(shards_dir)),
     " (FORMAT PARQUET, COMPRESSION ", comp,
     ", PARTITION_BY (cited_block)",
-    ", FILENAME_PATTERN ", .oas_sql_str(paste0(tag, "_{i}")),
+    ", FILENAME_PATTERN ", eco_sql_str(paste0(tag, "_{i}")),
     ", OVERWRITE_OR_IGNORE, ROW_GROUP_SIZE 100000)"
   )
 }

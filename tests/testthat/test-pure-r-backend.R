@@ -66,7 +66,7 @@ test_that("lookup_by_id(backend = 'r') round-trips records", {
 
   got <- lookup_by_id(ids = ids, index_file = idx, backend = "r", verbose = FALSE)
   expect_equal(nrow(got), 3L)
-  expect_setequal(got$id, .oas_bare_id(.oas_normalize_id(ids)))
+  expect_setequal(got$id, eco_oa_id(.oas_url_id(ids)))
   # file_row_number is an index artefact and must not leak into the result
   expect_false("file_row_number" %in% names(got))
 })
@@ -201,7 +201,7 @@ test_that("lookup_by_id() filters on id_block as well as id", {
   ids <- tiny_ids()[c(1, 5, 9, 12)]
   got <- lookup_by_id(ids = ids, index_file = idx, backend = "r",
                       columns = "id", verbose = FALSE)
-  expect_setequal(got$id, .oas_bare_id(.oas_normalize_id(ids)))
+  expect_setequal(got$id, eco_oa_id(.oas_url_id(ids)))
 })
 
 
@@ -336,7 +336,7 @@ test_that(".oas_stage1_sql() emits the partitioned write the resume logic needs"
 })
 
 test_that("parallel lookup workers do not spill into the working directory", {
-  # Regression test. Every worker used to open .oas_con() with no temp_dir, so
+  # Regression test. Every worker used to open eco_con() with no temp_dir, so
   # they all inherited DuckDB's default `.tmp` -- which is relative to the
   # working directory -- and wrote colliding duckdb_temp_storage_*.tmp files
   # into one place. build_citation_index() documents that hazard; the lookup
@@ -386,7 +386,7 @@ test_that("lookup_by_id(output=) writes the same schema it returns", {
   expect_setequal(names(written), names(in_mem))
 
   # and the written output must be re-readable with file_row_number = true
-  con <- DBI::dbConnect(.oas_duckdb())
+  con <- DBI::dbConnect(eco_duckdb())
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   expect_no_error(
     DBI::dbGetQuery(con, sprintf(
@@ -403,7 +403,7 @@ test_that(".oas_ensure_json loads the json extension explicitly", {
   # found". That is what broke every CI job here while passing locally,
   # where the extension is already cached. An explicit INSTALL works in
   # both places.
-  con <- DBI::dbConnect(.oas_duckdb())
+  con <- DBI::dbConnect(eco_duckdb())
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
 
   .oas_ensure_json(con)
@@ -430,7 +430,7 @@ test_that("a JSON-text corpus loads json before using json_extract_string", {
   files <- list.files(corpus, pattern = "[.]parquet$",
                       recursive = TRUE, full.names = TRUE)
   expect_gt(length(files), 0L)
-  con <- DBI::dbConnect(.oas_duckdb())
+  con <- DBI::dbConnect(eco_duckdb())
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
 
   re <- .oas_refs_expr(con, files)
@@ -438,7 +438,7 @@ test_that("a JSON-text corpus loads json before using json_extract_string", {
 
   # The returned expression must actually evaluate on this connection.
   n <- DBI::dbGetQuery(con, paste0(
-    "SELECT count(*) AS n FROM read_parquet(", .oas_sql_str(.oas_fwd(files[1L])),
+    "SELECT count(*) AS n FROM read_parquet(", eco_sql_str(.oas_fwd(files[1L])),
     ") AS w, LATERAL UNNEST(", re$expr, ") AS r(ref) ",
     "WHERE w.referenced_works IS NOT NULL"
   ))$n[[1L]]

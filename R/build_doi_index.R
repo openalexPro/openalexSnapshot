@@ -119,11 +119,11 @@ build_doi_index <- function(root_dir = NULL,
   files <- .oas_corpus_files(corpus_dir)
 
   # Fail early and clearly on a dataset with no doi column.
-  probe <- .oas_con()
+  probe <- eco_con()
   has_doi <- tryCatch({
     cols <- DBI::dbGetQuery(probe, paste0(
       "SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet(",
-      .oas_sql_str(.oas_fwd(files[1L])), ") LIMIT 0)"))$column_name
+      eco_sql_str(.oas_fwd(files[1L])), ") LIMIT 0)"))$column_name
     "doi" %in% cols
   }, finally = DBI::dbDisconnect(probe, shutdown = TRUE))
   if (!has_doi) {
@@ -168,12 +168,12 @@ build_doi_index <- function(root_dir = NULL,
         }
         # Private spill directory per worker: concurrent DuckDB instances
         # sharing one temp_directory corrupt each other's spill files.
-        wcon <- .oas_con(memory_limit = memory_limit,
+        wcon <- eco_con(memory_limit = memory_limit,
                          temp_dir = file.path(temp_dir, "duckdb", sprintf("doi_%05d", i)),
                          threads = wthreads)
         on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
 
-        # This normalisation must agree exactly with .oas_normalize_doi();
+        # This normalisation must agree exactly with eco_normalize_doi();
         # test-build_doi_index.R asserts the round trip.
         q <- paste0(
           "COPY (SELECT ",
@@ -181,13 +181,13 @@ build_doi_index <- function(root_dir = NULL,
           "  w.id AS id, ",
           "  CAST(FLOOR(CAST(regexp_extract(w.id, '(\\d+)$', 1) AS BIGINT) / 10000)",
           "       AS INTEGER) AS id_block, ",
-          "  replace(replace(w.filename, ", .oas_sql_str(root_prefix), ", ''),",
+          "  replace(replace(w.filename, ", eco_sql_str(root_prefix), ", ''),",
           "          '\\', '/') AS parquet_file, ",
           "  w.file_row_number AS file_row_number ",
-          "FROM read_parquet(", .oas_sql_paths(batches[[i]]),
+          "FROM read_parquet(", eco_sql_list(batches[[i]], paths = TRUE),
           ", filename = true, file_row_number = true, hive_partitioning = false) AS w ",
           "WHERE w.doi IS NOT NULL AND w.doi <> ''",
-          ") TO ", .oas_sql_str(.oas_fwd(out_file)),
+          ") TO ", eco_sql_str(.oas_fwd(out_file)),
           " (FORMAT PARQUET, COMPRESSION ", toupper(compression), ")"
         )
         DBI::dbExecute(wcon, q)
@@ -207,15 +207,15 @@ build_doi_index <- function(root_dir = NULL,
   # preserve_insertion_order = TRUE so the ORDER BY survives into the file;
   # without it the row-group min/max on doi are useless and every lookup
   # degrades to a full scan.
-  con <- .oas_con(memory_limit = memory_limit, temp_dir = temp_dir,
+  con <- eco_con(memory_limit = memory_limit, temp_dir = temp_dir,
                   threads = workers, preserve_order = TRUE)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
 
   DBI::dbExecute(con, paste0(
     "COPY (SELECT doi, id, id_block, parquet_file, file_row_number ",
     "FROM read_parquet(",
-    .oas_sql_str(paste0(.oas_fwd(temp_dir), "/doi_*.parquet")),
-    ") ORDER BY doi) TO ", .oas_sql_str(.oas_fwd(index_file)),
+    eco_sql_str(paste0(.oas_fwd(temp_dir), "/doi_*.parquet")),
+    ") ORDER BY doi) TO ", eco_sql_str(.oas_fwd(index_file)),
     " (FORMAT PARQUET, COMPRESSION ", toupper(compression),
     ", ROW_GROUP_SIZE 200000)"
   ))

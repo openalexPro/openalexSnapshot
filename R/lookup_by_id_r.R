@@ -34,10 +34,11 @@
     stop("Output directory already exists: ", output, call. = FALSE)
   }
 
-  ids <- unique(.oas_normalize_id(ids))
+  ids <- .oas_url_id(ids)
+  ids <- unique(ids[!is.na(ids)])   # non-ids cannot match anything
   # The index holds the corpus' own id form: URLs for the snapshot, bare for
   # a corpus written under standard 0.2. Match both.
-  keys <- c(ids, .oas_bare_id(ids))
+  keys <- c(ids, eco_oa_id(ids))
   if (isTRUE(verbose)) message("Looking up ", length(ids), " ids ...")
 
   # Build the partition file list in R rather than globbing the whole index.
@@ -95,7 +96,7 @@
       stop("`add_columns` must be a named list.", call. = FALSE)
     }
     extras <- sprintf("%s AS \"%s\"",
-                      .oas_sql_str(unlist(add_columns, use.names = FALSE)),
+                      eco_sql_str(unlist(add_columns, use.names = FALSE)),
                       names(add_columns))
     sel <- paste(c(sel, extras), collapse = ", ")
   }
@@ -144,13 +145,13 @@
           temp_dir %||% file.path(tempdir(), "oas_lookup"),
           key
         )
-        wcon <- .oas_con(memory_limit = memory_limit, temp_dir = wtmp,
+        wcon <- eco_con(memory_limit = memory_limit, temp_dir = wtmp,
                          threads = 1L)
         on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
         on.exit(unlink(wtmp, recursive = TRUE, force = TRUE), add = TRUE)
 
         body <- paste0(
-          "SELECT ", sel, " FROM read_parquet(", .oas_sql_str(pq),
+          "SELECT ", sel, " FROM read_parquet(", eco_sql_str(pq),
           ", file_row_number = true, hive_partitioning = false) ",
           "WHERE file_row_number IN (", rows, ")"
         )
@@ -163,7 +164,7 @@
           if (!is.null(output)) {
             of <- file.path(output, paste0("part_", key))
             DBI::dbExecute(wcon, paste0(
-              "COPY (", body, ") TO ", .oas_sql_str(.oas_fwd(of)),
+              "COPY (", body, ") TO ", eco_sql_str(.oas_fwd(of)),
               " (FORMAT PARQUET, COMPRESSION SNAPPY)"
             ))
             length(file_chunks[[i]])

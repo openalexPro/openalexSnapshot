@@ -1,5 +1,11 @@
 # openalexSnapshot (development version)
 
+* Uses the shared helpers of openalexEcosystemCore
+  (openalexPro/openalexPro_Ecosystem#8). Visible changes: an `NA` in
+  `add_columns` becomes SQL `NULL` instead of the string `"NA"`; an empty
+  DOI passed to `doi_to_id()` gives `doi = NA` instead of `""`; and
+  `lookup_by_id()` drops values that are not OpenAlex IDs before the lookup
+  (they matched nothing before either, but were counted in the message).
 * **Breaking:** OpenAlex IDs in everything returned or written are now bare
   (`W2741809807`, ecosystem standard 0.2, rule I1), not
   `https://openalex.org/W2741809807`: records from `lookup_by_id()` /

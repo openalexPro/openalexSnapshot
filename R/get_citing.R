@@ -112,18 +112,18 @@ get_citing <- function(keypaper,
   # directory: concurrent callers (a pool of pro_snowball() runs, say) would
   # otherwise share one and corrupt each other's spill files.
   ctmp <- temp_dir %||% file.path(tempdir(), "oas_citing", basename(tempfile("c")))
-  con <- .oas_con(memory_limit = memory_limit, temp_dir = ctmp)
+  con <- eco_con(memory_limit = memory_limit, temp_dir = ctmp)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   on.exit(unlink(ctmp, recursive = TRUE, force = TRUE), add = TRUE)
 
   # The index stores long-form IDs; they are returned bare (STANDARD I1).
   edges <- DBI::dbGetQuery(con, paste0(
     "SELECT citing_id AS \"from\", cited_id AS \"to\" ",
-    "FROM read_parquet(", .oas_sql_paths(parts), ", hive_partitioning = false) ",
-    "WHERE cited_id IN (", paste(.oas_sql_str(kp), collapse = ", "), ") ",
+    "FROM read_parquet(", eco_sql_list(parts, paths = TRUE), ", hive_partitioning = false) ",
+    "WHERE cited_id IN (", paste(eco_sql_str(kp), collapse = ", "), ") ",
     "ORDER BY \"to\", \"from\""
   ))
-  edges[] <- lapply(edges, .oas_bare_id)
+  edges[] <- lapply(edges, eco_oa_id)
 
   .oas_finish(edges, which = "from", return = return, max_results = max_results,
               root_dir = root_dir, id_index = id_index, data_set = data_set,
@@ -171,7 +171,7 @@ get_cited <- function(keypaper,
   # directory: concurrent callers (a pool of pro_snowball() runs, say) would
   # otherwise share one and corrupt each other's spill files.
   ctmp <- temp_dir %||% file.path(tempdir(), "oas_citing", basename(tempfile("c")))
-  con <- .oas_con(memory_limit = memory_limit, temp_dir = ctmp)
+  con <- eco_con(memory_limit = memory_limit, temp_dir = ctmp)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   on.exit(unlink(ctmp, recursive = TRUE, force = TRUE), add = TRUE)
   duckdb::duckdb_register(con, "recs", recs)
@@ -237,7 +237,7 @@ get_cited <- function(keypaper,
     stop("`keypaper` contains no usable values.", call. = FALSE)
   }
 
-  is_id  <- .oas_is_id(x)
+  is_id  <- !is.na(.oas_url_id(x))
   is_doi <- !is_id & .oas_is_doi(x)
   bad    <- !is_id & !is_doi
   if (any(bad)) {
@@ -249,7 +249,7 @@ get_cited <- function(keypaper,
 
   ids <- character(0)
   if (any(is_id)) {
-    norm <- .oas_normalize_id(x[is_id])
+    norm <- .oas_url_id(x[is_id])
     entity <- sub("^https://openalex\\.org/([A-Z]).*$", "\\1", norm)
     if (any(entity != "W")) {
       stop("get_citing()/get_cited() apply to works; got ",
@@ -265,7 +265,7 @@ get_cited <- function(keypaper,
       warning(.oas_unresolved_msg(res$doi_input[is.na(res$id)]), call. = FALSE)
     }
     hit <- res$id[!is.na(res$id)]
-    if (length(hit)) ids <- c(ids, .oas_normalize_id(hit))
+    if (length(hit)) ids <- c(ids, .oas_url_id(hit))
   }
 
   unique(ids)

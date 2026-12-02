@@ -28,7 +28,7 @@ test_that("get_citing() agrees with a brute-force scan of the corpus", {
   src <- as.data.frame(dplyr::collect(arrow::open_dataset(s$corpus)))
 
   for (kp in c("W1000000", "W5000000", "W9000000")) {
-    truth <- .oas_bare_id(src$id[!is.na(src$referenced_works) &
+    truth <- eco_oa_id(src$id[!is.na(src$referenced_works) &
                       grepl(paste0("/", kp, "\""), src$referenced_works)])
     got <- get_citing(kp, root_dir = s$root, return = "ids", verbose = FALSE)
     expect_setequal(got, truth)
@@ -44,8 +44,8 @@ test_that("get_cited() returns exactly the keypaper's referenced_works", {
     gregexpr("https://openalex\\.org/W[0-9]+", src$referenced_works[src$id == kp])))
 
   e <- get_cited(kp, root_dir = s$root, verbose = FALSE)
-  expect_true(all(e$from == .oas_bare_id(kp)))  # the keypaper is the citer
-  expect_setequal(e$to, .oas_bare_id(expected))
+  expect_true(all(e$from == eco_oa_id(kp)))  # the keypaper is the citer
+  expect_setequal(e$to, eco_oa_id(expected))
 })
 
 test_that("get_cited() handles NULL and empty referenced_works", {
@@ -65,7 +65,7 @@ test_that("keypaper is vectorised and may mix ids and DOIs in one call", {
 
   expect_gt(nrow(e), 0L)
   # every keypaper that has references contributes, and nothing else does
-  expect_true(all(e$from %in% .oas_bare_id(
+  expect_true(all(e$from %in% eco_oa_id(
     .oas_resolve_keypaper(mixed, root_dir = s$root, verbose = FALSE))))
   expect_gt(length(unique(e$from)), 1L)
 })
@@ -260,8 +260,8 @@ test_that("get_cited() reads a native VARCHAR[] referenced_works", {
 
   kp <- src$id[5]
   e <- get_cited(kp, root_dir = file.path(tmp, "parquet"), verbose = FALSE)
-  expect_true(all(e$from == .oas_bare_id(kp)))
-  expect_setequal(e$to, .oas_bare_id(src$referenced_works[[5]]))
+  expect_true(all(e$from == eco_oa_id(kp)))
+  expect_setequal(e$to, eco_oa_id(src$referenced_works[[5]]))
 })
 
 test_that("staleness is not checked when the recorded corpus has moved", {

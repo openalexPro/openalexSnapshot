@@ -8,7 +8,7 @@
 #     so Stage 1 issues one statement per batch instead of one per file. This
 #     also removes the Windows 8.3 short-name path-depth workaround.
 #   * ZSTD instead of SNAPPY (smaller index, same read speed).
-#   * Connection setup goes through .oas_con().
+#   * Connection setup goes through eco_con().
 
 #' Build one ID index in pure R
 #'
@@ -108,7 +108,7 @@
                               recursive = TRUE, full.names = TRUE)
         if (length(partial)) unlink(partial)
 
-        wcon <- .oas_con(memory_limit = memory_limit,
+        wcon <- eco_con(memory_limit = memory_limit,
                          temp_dir = file.path(temp_dir, "duckdb", tag),
                          threads = wthreads, preserve_order = FALSE)
         on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
@@ -117,18 +117,18 @@
         q <- paste0(
           "COPY (SELECT ",
           "  w.id AS id, ",
-          "  replace(replace(w.filename, ", .oas_sql_str(root_prefix), ", ''),",
+          "  replace(replace(w.filename, ", eco_sql_str(root_prefix), ", ''),",
           "          '\\', '/') AS parquet_file, ",
           "  w.file_row_number AS file_row_number, ",
           # Trailing digits, not position('/W'): that is works-only and yields
           # NULL for every author, source, institution and so on.
           "  CAST(TRY_CAST(regexp_extract(w.id, '([0-9]+)$', 1) AS UBIGINT)",
           "       // ", format(block_size, scientific = FALSE), " AS INTEGER) AS id_block ",
-          "FROM read_parquet(", .oas_sql_paths(batches[[i]]),
+          "FROM read_parquet(", eco_sql_list(batches[[i]], paths = TRUE),
           ", filename = true, file_row_number = true, hive_partitioning = false) AS w",
-          ") TO ", .oas_sql_str(.oas_fwd(shards_dir)),
+          ") TO ", eco_sql_str(.oas_fwd(shards_dir)),
           " (FORMAT PARQUET, COMPRESSION ZSTD, PARTITION_BY (id_block)",
-          ", FILENAME_PATTERN ", .oas_sql_str(paste0(tag, "_{i}")),
+          ", FILENAME_PATTERN ", eco_sql_str(paste0(tag, "_{i}")),
           ", OVERWRITE_OR_IGNORE, ROW_GROUP_SIZE 100000)"
         )
         DBI::dbExecute(wcon, q)
@@ -164,21 +164,21 @@
         # preserve_insertion_order = TRUE so the ORDER BY survives into the
         # file; without it the row-group min/max on id are meaningless and
         # lookups degrade to scans.
-        wcon <- .oas_con(memory_limit = memory_limit,
+        wcon <- eco_con(memory_limit = memory_limit,
                          temp_dir = file.path(temp_dir, "duckdb", b),
                          threads = 1L, preserve_order = TRUE)
         on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
 
-        src <- .oas_sql_str(paste0(.oas_fwd(file.path(shards_dir, b)), "/*.parquet"))
+        src <- eco_sql_str(paste0(.oas_fwd(file.path(shards_dir, b)), "/*.parquet"))
         DBI::dbExecute(wcon, paste0(
           "COPY (SELECT id, parquet_file, file_row_number FROM read_parquet(",
           src, ", hive_partitioning = false) ORDER BY id) TO ",
-          .oas_sql_str(.oas_fwd(out_file)),
+          eco_sql_str(.oas_fwd(out_file)),
           " (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 200000)"
         ))
         n <- DBI::dbGetQuery(wcon, paste0(
           "SELECT count(*) AS n FROM read_parquet(",
-          .oas_sql_str(.oas_fwd(out_file)), ")"))$n[[1L]]
+          eco_sql_str(.oas_fwd(out_file)), ")"))$n[[1L]]
         p()
         n
       }, future.seed = TRUE))

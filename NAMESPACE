@@ -10,4 +10,12 @@ export(lookup_by_doi)
 export(lookup_by_id)
 importFrom(arrow,open_dataset)
 importFrom(dplyr,collect)
+importFrom(openalexEcosystemCore,
+  eco_con,
+  eco_duckdb,
+  eco_normalize_doi,
+  eco_oa_id,
+  eco_sql_list,
+  eco_sql_str
+)
 importFrom(rlang,.data)

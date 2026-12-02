@@ -1,77 +1,11 @@
 # utils_duckdb ---
-# Shared internal helpers for the pure-R/DuckDB backend.
+# Internal helpers for the pure-R/DuckDB backend. Connections, SQL literals,
+# DOI and OpenAlex id normalisation come from openalexEcosystemCore (eco_*).
 #
 # openalexSnapshot deliberately takes no openalexPro dependency: it is the
-# offline half of the ecosystem and must not pull in httr2/curl/jqr. The few
-# things it needs from there (the id_block formula) are reimplemented here.
+# offline half of the ecosystem and must not pull in httr2/curl/jqr.
 
 # -- connections ------------------------------------------------------------
-
-#' DuckDB driver without the storage-location message
-#'
-#' duckdb >= 2.0.0 announces where it keeps extensions and secrets every
-#' time `duckdb()` has to pick that location itself (up to 60 times per
-#' non-interactive session, and it may prompt to create `~/.duckdb` in an
-#' interactive one). Making the choice explicit silences it. We pick exactly
-#' what duckdb would have picked -- the shared `~/.duckdb` if it exists, a
-#' per-session temporary directory otherwise -- and leave a user's own
-#' choice (`duckdb.home` option, `DUCKDB_R_HOME`) alone. Same as
-#' openalexPro's `.pro_duckdb()`.
-#'
-#' @return A duckdb driver object.
-#' @keywords internal
-#' @noRd
-.oas_duckdb <- function() {
-  user_chose <- !is.null(getOption("duckdb.home")) ||
-    nzchar(Sys.getenv("DUCKDB_R_HOME"))
-  if (user_chose || !"shared_home" %in% names(formals(duckdb::duckdb))) {
-    return(duckdb::duckdb())
-  }
-  duckdb::duckdb(shared_home = dir.exists("~/.duckdb"))
-}
-
-#' Open a configured in-memory DuckDB connection
-#'
-#' @param memory_limit DuckDB memory limit, e.g. `"8GB"`. `NULL` for default.
-#' @param temp_dir Spill directory. `NULL` for the DuckDB default.
-#' @param threads Thread count. `NULL` for the DuckDB default.
-#' @param preserve_order Value for `preserve_insertion_order`. Set `FALSE` for
-#'   throughput; set `TRUE` whenever the statement's `ORDER BY` must survive
-#'   into the written parquet, which is what makes row-group pruning work.
-#' @return A DBI connection. The caller is responsible for disconnecting.
-#' @noRd
-.oas_con <- function(memory_limit = NULL,
-                     temp_dir = NULL,
-                     threads = NULL,
-                     preserve_order = FALSE) {
-  con <- DBI::dbConnect(.oas_duckdb(), read_only = FALSE)
-  DBI::dbExecute(con, paste0(
-    "SET preserve_insertion_order = ", if (isTRUE(preserve_order)) "true" else "false"
-  ))
-  if (!is.null(memory_limit)) {
-    DBI::dbExecute(con, paste0("SET memory_limit = ", .oas_sql_str(memory_limit)))
-  }
-  if (!is.null(threads)) {
-    DBI::dbExecute(con, paste0("SET threads = ", as.integer(threads)))
-  }
-  if (!is.null(temp_dir)) {
-    dir.create(temp_dir, recursive = TRUE, showWarnings = FALSE)
-    DBI::dbExecute(con, paste0("SET temp_directory = ", .oas_sql_str(temp_dir)))
-  }
-  con
-}
-
-#' Quote a value as a SQL string literal
-#' @noRd
-.oas_sql_str <- function(x) {
-  paste0("'", gsub("'", "''", as.character(x), fixed = TRUE), "'")
-}
-
-#' Render a character vector as a SQL list of quoted paths
-#' @noRd
-.oas_sql_paths <- function(paths) {
-  paste0("[", paste(.oas_sql_str(.oas_fwd(paths)), collapse = ", "), "]")
-}
 
 #' Normalise a path to forward slashes (DuckDB wants them on all platforms)
 #' @noRd
@@ -79,57 +13,21 @@
 
 # -- identifiers ------------------------------------------------------------
 
-#' Block number for an OpenAlex ID
+#' OpenAlex IDs to the internal URL form
 #'
-#' `floor(numeric_id / 10000)`, byte-identical to `openalexPro::id_block()` and
-#' to the Rust index builder. Used for the `id_block` column of the ID and DOI
-#' indexes.
-#'
-#' Note this is *not* the citation index's partition key: at
-#' `floor(n / 1e4)` the largest OpenAlex work id yields ~714,000 blocks, which
-#' is unusable as a directory partition. See [build_citation_index()], which
-#' uses `floor(n / block_size)` with `block_size = 1e7`.
-#'
-#' @param ids Character vector of OpenAlex IDs, any form.
-#' @return Integer vector.
+#' The snapshot and its indexes store URL ids, so they are matched in that
+#' form; everything returned or written is bare (STANDARD I1). A leading
+#' `openalex:` is accepted: `eco_oa_id()` does not strip it itself.
+#' @return Character vector, `NA` where `x` is not an OpenAlex ID.
 #' @noRd
-.oas_id_block <- function(ids) {
-  numeric_part <- as.numeric(sub(".*?(\\d+)$", "\\1", ids))
-  as.integer(floor(numeric_part / 10000))
+.oas_url_id <- function(x) {
+  eco_oa_id(sub("^openalex:", "", trimws(as.character(x)), ignore.case = TRUE), "url")
 }
 
 #' Numeric part of an OpenAlex ID
 #' @noRd
 .oas_id_numeric <- function(ids) {
   as.numeric(sub(".*?(\\d+)$", "\\1", ids))
-}
-
-#' Normalise OpenAlex IDs to long form
-#'
-#' Accepts bare (`W2741809807`), `openalex:W2741809807` and long
-#' (`https://openalex.org/W2741809807`) form; the entity letter is upper-cased.
-#' Long form is the *internal* key only: the snapshot and the indexes built
-#' from it store URLs. Everything returned or written uses [.oas_bare_id()]
-#' (STANDARD I1).
-#'
-#' @param ids Character vector.
-#' @return Character vector of long-form IDs.
-#' @noRd
-.oas_normalize_id <- function(ids) {
-  ids <- trimws(as.character(ids))
-  bare <- sub("^(https?://openalex\\.org/|openalex:)", "", ids, ignore.case = TRUE)
-  bare <- sub("^([A-Za-z])", "\\U\\1", bare, perl = TRUE)
-  paste0("https://openalex.org/", bare)
-}
-
-#' Bare OpenAlex ID (STANDARD I1): `https://openalex.org/W1` -> `W1`
-#'
-#' Only entity ids (a letter followed by digits); path-like ids such as
-#' `https://openalex.org/domains/2` are left as they are.
-#' @noRd
-.oas_bare_id <- function(ids) {
-  sub("^https?://openalex\\.org/([A-Za-z][0-9]+)$", "\\1", ids,
-      ignore.case = TRUE)
 }
 
 #' Wrap a query so every OpenAlex entity id in its result is bare (I1)
@@ -165,52 +63,12 @@
          " FROM (", query, ")")
 }
 
-#' Is a string an OpenAlex ID (bare, `openalex:` or long form)?
-#' @noRd
-.oas_is_id <- function(x) {
-  grepl("^(https?://openalex\\.org/|openalex:)?[WwAaSsIiCcPpFfTtKkGg][0-9]+$",
-        trimws(x), ignore.case = TRUE)
-}
-
 # -- DOIs -------------------------------------------------------------------
-
-#' Normalise a DOI to the index key form
-#'
-#' Strips a resolver prefix (`https://doi.org/`, `http://dx.doi.org/`) or a
-#' `doi:` scheme, trims, and lower-cases. All of these normalise to the same
-#' key:
-#'
-#' ```
-#' 10.1016/j.joi.2017.08.007
-#' https://doi.org/10.1016/j.joi.2017.08.007
-#' http://dx.doi.org/10.1016/j.joi.2017.08.007
-#' doi:10.1016/j.joi.2017.08.007
-#' DOI: 10.1016/J.JOI.2017.08.007
-#' ```
-#'
-#' This must stay in exact agreement with the SQL used on the write side by
-#' [build_doi_index()]:
-#' `lower(regexp_replace(doi, '^https?://(dx\\.)?doi\\.org/', ''))`.
-#' `tests/testthat/test-build_doi_index.R` asserts the round trip.
-#'
-#' Deliberately *not* `openalexPro::extract_doi()`: that is an extractor, not a
-#' normaliser. It returns the first DOI-shaped substring of its input, so a
-#' malformed input yields a plausible-looking wrong key rather than an error.
-#'
-#' @param x Character vector.
-#' @return Character vector of bare lower-case DOIs.
-#' @noRd
-.oas_normalize_doi <- function(x) {
-  x <- trimws(as.character(x))
-  x <- sub("^doi:\\s*", "", x, ignore.case = TRUE)
-  x <- sub("^https?://(dx\\.)?doi\\.org/", "", x, ignore.case = TRUE)
-  tolower(trimws(x))
-}
 
 #' Does a string look like a DOI?
 #' @noRd
 .oas_is_doi <- function(x) {
-  grepl("^10\\.[0-9]{4,9}/", .oas_normalize_doi(x))
+  grepl("^10\\.[0-9]{4,9}/", eco_normalize_doi(x))
 }
 
 # -- corpus layout ----------------------------------------------------------
@@ -303,12 +161,12 @@
 #' @noRd
 .oas_derive_block_size <- function(files, target = 300L) {
   probe <- unique(c(utils::head(files, 3L), utils::tail(files, 3L)))
-  con <- .oas_con()
+  con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   r <- DBI::dbGetQuery(con, paste0(
     "SELECT min(n) AS lo, max(n) AS hi FROM (SELECT TRY_CAST(",
     "regexp_extract(id, '([0-9]+)$', 1) AS UBIGINT) AS n FROM read_parquet(",
-    .oas_sql_paths(probe), ", hive_partitioning = false)) WHERE n IS NOT NULL"))
+    eco_sql_list(probe, paths = TRUE), ", hive_partitioning = false)) WHERE n IS NOT NULL"))
   span <- as.numeric(r$hi[[1L]]) - as.numeric(r$lo[[1L]])
   if (!is.finite(span) || span <= 0) return(1e7)
   max(1e4, signif(span / target, 2))
@@ -443,7 +301,7 @@
   encs <- vapply(probe, function(f) {
     ty <- DBI::dbGetQuery(con, paste0(
       "SELECT column_type FROM (DESCRIBE SELECT referenced_works FROM read_parquet(",
-      .oas_sql_str(.oas_fwd(f)), ") LIMIT 0)"
+      eco_sql_str(.oas_fwd(f)), ") LIMIT 0)"
     ))$column_type[[1L]]
     if (grepl("\\[\\]$", ty)) {
       "native_list"

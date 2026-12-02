@@ -1,7 +1,7 @@
 # Tests for the shared internal helpers in utils_duckdb.R.
 
-test_that(".oas_con() applies memory_limit and threads", {
-  con <- .oas_con(memory_limit = "1GiB", threads = 1L)
+test_that("eco_con() applies memory_limit and threads", {
+  con <- eco_con(memory_limit = "1GiB", threads = 1L)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
 
   got <- DBI::dbGetQuery(con, paste(
@@ -70,7 +70,7 @@ test_that(".oas_check_space() warns when space is tight but sufficient", {
 test_that(".oas_ensure_json() fails with an actionable message", {
   # Simulate an unloadable extension with a connection that cannot run
   # anything: the error must say what is needed and how to get it.
-  con <- .oas_con()
+  con <- eco_con()
   DBI::dbDisconnect(con, shutdown = TRUE)
   expect_error(.oas_ensure_json(con), "needs DuckDB's `json` extension")
   expect_error(.oas_ensure_json(con), "INSTALL json", fixed = TRUE)
@@ -82,7 +82,7 @@ test_that(".oas_refs_expr() rejects an unsupported referenced_works type", {
   arrow::write_parquet(
     data.frame(id = "https://openalex.org/W1", referenced_works = 1L), f
   )
-  con <- .oas_con()
+  con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   expect_error(.oas_refs_expr(con, f),
                "Unsupported referenced_works column type: INTEGER")
@@ -103,7 +103,7 @@ test_that(".oas_refs_expr() refuses a corpus with mixed encodings", {
   native$referenced_works <- list("https://openalex.org/W2")
   arrow::write_parquet(native, list_f)
 
-  con <- .oas_con()
+  con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   expect_error(.oas_refs_expr(con, c(json_f, list_f)),
                "encoded inconsistently .*json_varchar and native_list")
@@ -113,10 +113,10 @@ test_that(".oas_read_index_meta() returns NULL when there is no sidecar", {
   expect_null(.oas_read_index_meta(withr::local_tempdir()))
 })
 
-test_that(".oas_duckdb() opens a connection without the storage message", {
+test_that("eco_duckdb() opens a connection without the storage message", {
   withr::local_options(duckdb.home = NULL)
   withr::local_envvar(DUCKDB_R_HOME = "")
-  expect_silent(drv <- .oas_duckdb())
+  expect_silent(drv <- eco_duckdb())
   con <- DBI::dbConnect(drv)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   expect_equal(DBI::dbGetQuery(con, "SELECT 1 AS x")$x, 1)
