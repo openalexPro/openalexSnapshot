@@ -16,12 +16,12 @@
 #' OpenAlex IDs to the internal URL form
 #'
 #' The snapshot and its indexes store URL ids, so they are matched in that
-#' form; everything returned or written is bare (STANDARD I1). A leading
-#' `openalex:` is accepted: `eco_oa_id()` does not strip it itself.
+#' form; everything returned or written is bare (STANDARD I1). `openalex:W…` is
+#' accepted.
 #' @return Character vector, `NA` where `x` is not an OpenAlex ID.
 #' @noRd
 .oas_url_id <- function(x) {
-  eco_oa_id(sub("^openalex:", "", trimws(as.character(x)), ignore.case = TRUE), "url")
+  eco_oa_id(x, "url")
 }
 
 #' Numeric part of an OpenAlex ID
