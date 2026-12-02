@@ -55,7 +55,7 @@ The snapshot download is approximately 1.2 TB. The Parquet conversion adds anoth
 
 ## Software Requirements
 
-- **R** (>= 4.1.2)
+- **R** (>= 4.5)
 - **openalexSnapshot**: This package (see installation below)
 - **AWS CLI**: For downloading the snapshot from S3
 
@@ -73,7 +73,7 @@ For the development version:
 
 ```{r}
 # install.packages("pak")
-pak::pak("rkrug/openalexSnapshot")
+pak::pak("openalexPro/openalexSnapshot")
 ```
 
 ### Installing AWS CLI
@@ -213,9 +213,9 @@ library(openalexSnapshot)
 # Extract specific works — output written to a temp directory
 out_dir <- tempfile()
 lookup_by_id(
-  index_file = "/Volumes/external-drive/openalex/parquet/works_id_idx.parquet",
+  index_file = "/Volumes/external-drive/openalex/parquet/works_id_idx",
   ids        = c("W2741809807", "W2100837269"),
-  output_dir = out_dir
+  output     = out_dir
 )
 
 # Read the results
@@ -304,10 +304,10 @@ mv /Volumes/external-drive/openalex/parquet \
 **Out of memory**: Reduce memory usage:
 
 ```{r}
+build_corpus_index(
   root_dir     = "/Volumes/external-drive/openalex",
   workers      = 1,
-  profile      = "safe",
-  memory_limit = 4000
+  memory_limit = "4GB"
 )
 ```
 

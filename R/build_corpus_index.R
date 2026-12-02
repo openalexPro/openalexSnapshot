@@ -51,19 +51,11 @@
 #'   directory: `<parent>/<basename>_id_idx/`. When this is provided,
 #'   `root_dir` and `data_sets` are ignored.
 #' @param backend Retained only so that existing calls passing
-#'   `backend = "rust"` get an explanatory error. The compiled backend was
-#'   removed in 0.1.0; the package is pure R. `"auto"` (the default) and
-#'   `"r"` both use the pure-R/DuckDB implementation. `"rust"` uses the
-#'   compiled library and is **deprecated**: it writes an unsorted index and
-#'   supports neither `columns` nor `add_columns`. It will be removed in a
-#'   future release. `"auto"` (the default) uses the
-#'   compiled Rust library when it is loaded and the pure-R/DuckDB
-#'   implementation otherwise, so behaviour is unchanged for an installed
-#'   binary. `"r"` forces pure R and is always available. `"rust"` forces the
-#'   compiled path and errors if it is not loaded.
-#'
+#'   `backend = "rust"` get an explanatory error: the compiled backend was
+#'   removed in 0.1.0 and the package is pure R. `"auto"` (the default) and
+#'   `"r"` both use the R/DuckDB implementation.
 #' @return When `corpus` is provided, invisibly returns the path to the
-#'   created index file. When `root_dir` is used, invisibly returns `root_dir`.
+#'   created index directory. When `root_dir` is used, invisibly returns `root_dir`.
 #'
 #' @details A hive-partitioned directory, not a single file:
 #'

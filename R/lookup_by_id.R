@@ -25,19 +25,13 @@
 #'   is `NULL` (sequential).
 #' @param progress Ignored (kept for backward compatibility).
 #' @param verbose Print progress messages. Default is `TRUE`.
-#' @param index_file Explicit path to an index Parquet file created by
+#' @param index_file Explicit path to an ID index directory (`<dataset>_id_idx/`) created by
 #'   [build_corpus_index()]. When provided, `root_dir`, `data_sets`, and
 #'   `project_folder` are ignored.
 #' @param backend Retained only so that existing calls passing
-#'   `backend = "rust"` get an explanatory error. The compiled backend was
-#'   removed in 0.1.0; the package is pure R. `"auto"` (the default) and
-#'   `"r"` both use the pure-R/DuckDB implementation. `"rust"` uses the
-#'   compiled library and is **deprecated**: it writes an unsorted index and
-#'   supports neither `columns` nor `add_columns`. It will be removed in a
-#'   future release. `"auto"` (the default) uses the
-#'   compiled Rust library when it is loaded and the pure-R/DuckDB
-#'   implementation otherwise. `"r"` forces pure R and is always available.
-#'   `"rust"` forces the compiled path and errors if it is not loaded.
+#'   `backend = "rust"` get an explanatory error: the compiled backend was
+#'   removed in 0.1.0 and the package is pure R. `"auto"` (the default) and
+#'   `"r"` both use the R/DuckDB implementation.
 #' @param memory_limit DuckDB `memory_limit` for each worker. `NULL` (default)
 #'   leaves DuckDB's own, which is ~80% of system RAM *per worker*.
 #' @param temp_dir Root for DuckDB's spill files. `NULL` (default) uses a

@@ -47,7 +47,7 @@ is \code{NULL} (sequential).}
 
 \item{verbose}{Print progress messages. Default is \code{TRUE}.}
 
-\item{index_file}{Explicit path to an index Parquet file created by
+\item{index_file}{Explicit path to an ID index directory (\verb{<dataset>_id_idx/}) created by
 \code{\link[=build_corpus_index]{build_corpus_index()}}. When provided, \code{root_dir}, \code{data_sets}, and
 \code{project_folder} are ignored.}
 
@@ -58,15 +58,9 @@ returned as a data frame. Ignored when \code{root_dir} is used (use
 and a file that fails to read or write is an error, not a warning.}
 
 \item{backend}{Retained only so that existing calls passing
-\code{backend = "rust"} get an explanatory error. The compiled backend was
-removed in 0.1.0; the package is pure R. \code{"auto"} (the default) and
-\code{"r"} both use the pure-R/DuckDB implementation. \code{"rust"} uses the
-compiled library and is \strong{deprecated}: it writes an unsorted index and
-supports neither \code{columns} nor \code{add_columns}. It will be removed in a
-future release. \code{"auto"} (the default) uses the
-compiled Rust library when it is loaded and the pure-R/DuckDB
-implementation otherwise. \code{"r"} forces pure R and is always available.
-\code{"rust"} forces the compiled path and errors if it is not loaded.}
+\code{backend = "rust"} get an explanatory error: the compiled backend was
+removed in 0.1.0 and the package is pure R. \code{"auto"} (the default) and
+\code{"r"} both use the R/DuckDB implementation.}
 
 \item{columns}{Character vector of columns to return. \code{NULL} (default)
 returns all. Projection matters: reading 2 of 51 columns from a corpus of

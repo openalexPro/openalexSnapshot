@@ -67,20 +67,13 @@ directory: \verb{<parent>/<basename>_id_idx/}. When this is provided,
 \code{root_dir} and \code{data_sets} are ignored.}
 
 \item{backend}{Retained only so that existing calls passing
-\code{backend = "rust"} get an explanatory error. The compiled backend was
-removed in 0.1.0; the package is pure R. \code{"auto"} (the default) and
-\code{"r"} both use the pure-R/DuckDB implementation. \code{"rust"} uses the
-compiled library and is \strong{deprecated}: it writes an unsorted index and
-supports neither \code{columns} nor \code{add_columns}. It will be removed in a
-future release. \code{"auto"} (the default) uses the
-compiled Rust library when it is loaded and the pure-R/DuckDB
-implementation otherwise, so behaviour is unchanged for an installed
-binary. \code{"r"} forces pure R and is always available. \code{"rust"} forces the
-compiled path and errors if it is not loaded.}
+\code{backend = "rust"} get an explanatory error: the compiled backend was
+removed in 0.1.0 and the package is pure R. \code{"auto"} (the default) and
+\code{"r"} both use the R/DuckDB implementation.}
 }
 \value{
 When \code{corpus} is provided, invisibly returns the path to the
-created index file. When \code{root_dir} is used, invisibly returns \code{root_dir}.
+created index directory. When \code{root_dir} is used, invisibly returns \code{root_dir}.
 }
 \description{
 Builds a \verb{<dataset>_id_idx/} index from the Parquet corpus produced
