@@ -1,5 +1,8 @@
 # openalexSnapshot (development version)
 
+* Agent skill `openalex-snapshot` in `inst/skills` (STANDARD P11,
+  openalexPro/openalexPro_Ecosystem#7); install it with
+  `openalexEcosystemCore::skill_install(which = "packages")`.
 * **Breaking:** argument names follow STANDARD P10 (openalexPro/openalexPro_Ecosystem#8):
   `build_citation_index(corpus)`, `build_corpus_index(corpus)` and
   `build_doi_index(corpus)` (was `corpus_dir`); `lookup_by_id(project_folder)`
