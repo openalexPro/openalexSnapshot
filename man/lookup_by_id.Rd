@@ -26,9 +26,9 @@ lookup_by_id(
 produced by \code{\link[=build_corpus_index]{build_corpus_index()}}. Index files are expected at
 \verb{<root_dir>/parquet/<dataset>_id_idx/}.}
 
-\item{ids}{Character vector of OpenAlex IDs to retrieve. Can be long form
-(e.g. \code{"https://openalex.org/W2741809807"}) or short form
-(e.g. \code{"W2741809807"}). Duplicates are dropped: each id is returned at
+\item{ids}{Character vector of OpenAlex IDs to retrieve. Can be bare
+(e.g. \code{"W2741809807"}) or long form
+(e.g. \code{"https://openalex.org/W2741809807"}). Duplicates are dropped: each id is returned at
 most once. If the index holds an id in more than one source file, the
 record from the latest \verb{updated_date=} partition is kept.}
 
@@ -94,6 +94,12 @@ one: concurrent DuckDB instances write colliding
 records.
 \item \code{root_dir} mode: invisibly returns \code{project_dir}.
 }
+
+OpenAlex entity IDs in the returned or written records are bare
+(\code{"W2741809807"}, ecosystem standard I1): \code{id}, \code{referenced_works},
+\code{related_works} and nested ids. The snapshot itself and its indexes keep
+the URL form; the conversion happens on the way out. Path-like ids
+(\verb{https://openalex.org/domains/2}) are left as they are.
 }
 \description{
 Uses a pre-built index (created by \code{\link[=build_corpus_index]{build_corpus_index()}}) to locate records

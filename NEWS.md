@@ -1,5 +1,15 @@
 # openalexSnapshot (development version)
 
+* **Breaking:** OpenAlex IDs in everything returned or written are now bare
+  (`W2741809807`, ecosystem standard 0.2, rule I1), not
+  `https://openalex.org/W2741809807`: records from `lookup_by_id()` /
+  `lookup_by_doi()` (`id`, `referenced_works`, `related_works`, nested ids
+  such as `authorships[].author.id`, in returned data frames and written
+  Parquet), `get_citing()` / `get_cited()` edges and ids, and
+  `doi_to_id()`. Path-like ids (`https://openalex.org/domains/2`) are
+  unchanged. Inputs may be bare, `openalex:` or URL form. The snapshot and
+  existing indexes keep URL ids and need no rebuild; the conversion happens on
+  output (openalexPro/openalexPro_Ecosystem#8).
 * Requires R >= 4.5, the ecosystem minimum (openalexPro/openalexPro_Ecosystem#8).
 * Breaking: the option `openalexSnapshot.check_index_staleness` is replaced by
   the openalexEcosystemCore setting `check_index_staleness`; set it with

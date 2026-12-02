@@ -23,7 +23,8 @@
 #'   \describe{
 #'     \item{doi_input}{The string as supplied}
 #'     \item{doi}{Its normalised key}
-#'     \item{id}{The OpenAlex ID in long form, or `NA` if unresolved}
+#'     \item{id}{The bare OpenAlex ID (`"W2741809807"`), or `NA` if
+#'       unresolved}
 #'   }
 #'   A data frame rather than a bare vector, because the caller needs to know
 #'   *which* inputs failed to resolve.
@@ -62,7 +63,7 @@ doi_to_id <- function(doi,
 
   out <- data.frame(doi_input = as.character(doi), doi = key,
                     stringsAsFactors = FALSE)
-  out$id <- hits$id[match(out$doi, hits$doi)]
+  out$id <- .oas_bare_id(hits$id[match(out$doi, hits$doi)])
   out
 }
 

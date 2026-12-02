@@ -17,7 +17,7 @@
 #'
 #' @param keypaper Character **vector** of one or more keypapers. Forms may be
 #'   mixed freely in a single call:
-#'   * short OpenAlex ID, `"W3045921891"`
+#'   * bare OpenAlex ID, `"W3045921891"`
 #'   * long OpenAlex ID, `"https://openalex.org/W3045921891"`
 #'   * bare DOI, `"10.1016/j.joi.2017.08.007"`
 #'   * DOI with resolver, `"https://doi.org/10.7717/peerj.4375"`
@@ -26,7 +26,8 @@
 #' @param root_dir Root directory containing a `parquet/` subdirectory, or the
 #'   parquet directory itself.
 #' @param return What to return:
-#'   * `"edges"` (default) -- a data frame of `from`/`to` long-form IDs, where
+#'   * `"edges"` (default) -- a data frame of `from`/`to` bare OpenAlex IDs
+#'     (`"W3045921891"`), where
 #'     a row `A, B` means **A cites B**. This keeps the mapping between each
 #'     keypaper and its neighbours, which a flat ID vector would lose when
 #'     `keypaper` has length > 1, and it is directly `rbind`-able into a
@@ -115,13 +116,14 @@ get_citing <- function(keypaper,
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   on.exit(unlink(ctmp, recursive = TRUE, force = TRUE), add = TRUE)
 
-  # The index stores long-form IDs, so they come straight out.
+  # The index stores long-form IDs; they are returned bare (STANDARD I1).
   edges <- DBI::dbGetQuery(con, paste0(
     "SELECT citing_id AS \"from\", cited_id AS \"to\" ",
     "FROM read_parquet(", .oas_sql_paths(parts), ", hive_partitioning = false) ",
     "WHERE cited_id IN (", paste(.oas_sql_str(kp), collapse = ", "), ") ",
     "ORDER BY \"to\", \"from\""
   ))
+  edges[] <- lapply(edges, .oas_bare_id)
 
   .oas_finish(edges, which = "from", return = return, max_results = max_results,
               root_dir = root_dir, id_index = id_index, data_set = data_set,
@@ -216,7 +218,7 @@ get_cited <- function(keypaper,
   )
 }
 
-#' Resolve mixed IDs and DOIs to long-form OpenAlex work IDs
+#' Resolve mixed IDs and DOIs to long-form OpenAlex work IDs (internal key)
 #'
 #' Classifies each element independently, so a single call may mix short IDs,
 #' long IDs, bare DOIs and resolver DOIs.
@@ -262,7 +264,8 @@ get_cited <- function(keypaper,
     if (anyNA(res$id)) {
       warning(.oas_unresolved_msg(res$doi_input[is.na(res$id)]), call. = FALSE)
     }
-    ids <- c(ids, stats::na.omit(res$id))
+    hit <- res$id[!is.na(res$id)]
+    if (length(hit)) ids <- c(ids, .oas_normalize_id(hit))
   }
 
   unique(ids)

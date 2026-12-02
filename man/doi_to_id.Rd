@@ -30,7 +30,8 @@ A data frame with one row per input, in input order:
 \describe{
 \item{doi_input}{The string as supplied}
 \item{doi}{Its normalised key}
-\item{id}{The OpenAlex ID in long form, or \code{NA} if unresolved}
+\item{id}{The bare OpenAlex ID (\code{"W2741809807"}), or \code{NA} if
+unresolved}
 }
 A data frame rather than a bare vector, because the caller needs to know
 \emph{which} inputs failed to resolve.

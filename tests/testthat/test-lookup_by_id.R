@@ -34,7 +34,7 @@ test_that("root_dir mode writes one extract per dataset into project_dir", {
   out <- file.path(proj, "snapshot_extract_works")
   expect_true(dir.exists(out))
   got <- dplyr::collect(arrow::open_dataset(out))
-  expect_setequal(got$id, .oas_normalize_id(tiny_ids()[1:3]))
+  expect_setequal(got$id, tiny_ids()[1:3])
 })
 
 test_that("root_dir mode skips datasets that have no index", {

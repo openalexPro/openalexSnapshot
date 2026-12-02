@@ -66,7 +66,7 @@ test_that("lookup_by_id(backend = 'r') round-trips records", {
 
   got <- lookup_by_id(ids = ids, index_file = idx, backend = "r", verbose = FALSE)
   expect_equal(nrow(got), 3L)
-  expect_setequal(got$id, .oas_normalize_id(ids))
+  expect_setequal(got$id, .oas_bare_id(.oas_normalize_id(ids)))
   # file_row_number is an index artefact and must not leak into the result
   expect_false("file_row_number" %in% names(got))
 })
@@ -201,7 +201,7 @@ test_that("lookup_by_id() filters on id_block as well as id", {
   ids <- tiny_ids()[c(1, 5, 9, 12)]
   got <- lookup_by_id(ids = ids, index_file = idx, backend = "r",
                       columns = "id", verbose = FALSE)
-  expect_setequal(got$id, .oas_normalize_id(ids))
+  expect_setequal(got$id, .oas_bare_id(.oas_normalize_id(ids)))
 })
 
 
@@ -267,7 +267,7 @@ test_that("id extraction is generic, not works-only", {
   want <- ids[3]
   back <- lookup_by_id(ids = sub(".*/", "", want), index_file = idx,
                        backend = "r", columns = "id", verbose = FALSE)
-  expect_equal(back$id, want)
+  expect_equal(back$id, sub(".*/", "", want))   # returned bare (I1)
 })
 
 test_that("block_size adapts to the id range of the dataset", {

@@ -106,23 +106,70 @@
 
 #' Normalise OpenAlex IDs to long form
 #'
-#' Accepts short (`W2741809807`) and long
+#' Accepts bare (`W2741809807`), `openalex:W2741809807` and long
 #' (`https://openalex.org/W2741809807`) form; the entity letter is upper-cased.
+#' Long form is the *internal* key only: the snapshot and the indexes built
+#' from it store URLs. Everything returned or written uses [.oas_bare_id()]
+#' (STANDARD I1).
 #'
 #' @param ids Character vector.
 #' @return Character vector of long-form IDs.
 #' @noRd
 .oas_normalize_id <- function(ids) {
   ids <- trimws(as.character(ids))
-  bare <- sub("^https?://openalex\\.org/", "", ids, ignore.case = TRUE)
+  bare <- sub("^(https?://openalex\\.org/|openalex:)", "", ids, ignore.case = TRUE)
   bare <- sub("^([A-Za-z])", "\\U\\1", bare, perl = TRUE)
   paste0("https://openalex.org/", bare)
 }
 
-#' Is a string an OpenAlex ID (short or long form)?
+#' Bare OpenAlex ID (STANDARD I1): `https://openalex.org/W1` -> `W1`
+#'
+#' Only entity ids (a letter followed by digits); path-like ids such as
+#' `https://openalex.org/domains/2` are left as they are.
+#' @noRd
+.oas_bare_id <- function(ids) {
+  sub("^https?://openalex\\.org/([A-Za-z][0-9]+)$", "\\1", ids,
+      ignore.case = TRUE)
+}
+
+#' Wrap a query so every OpenAlex entity id in its result is bare (I1)
+#'
+#' The snapshot stores URL-form ids. This rewrites them at the output
+#' boundary, for every column that can hold one: plain strings (`id`), JSON
+#' text (`referenced_works` in some conversions) and nested lists/structs
+#' (`authorships[].author.id`, `ids.openalex`, ...). Nested columns go through
+#' `to_json()`, the same quoted-string replacement openalexPro applies, and a
+#' cast back to their own type. Columns without a string in them are passed
+#' through untouched.
+#'
+#' @param con DuckDB connection.
+#' @param query A `SELECT` statement.
+#' @return A `SELECT` statement with the same columns.
+#' @noRd
+.oas_bare_ids_sql <- function(con, query) {
+  cols <- DBI::dbGetQuery(con, paste0("DESCRIBE ", query))
+  pat <- "'(^|\")https?://openalex\\.org/([A-Za-z][0-9]+)(\"|$)', '\\1\\2\\3', 'gi'"
+  q <- sprintf('"%s"', gsub('"', '""', cols$column_name, fixed = TRUE))
+  ty <- cols$column_type
+  expr <- ifelse(
+    ty == "VARCHAR",
+    sprintf("regexp_replace(%s, %s)", q, pat),
+    ifelse(
+      grepl("VARCHAR|JSON", ty),
+      sprintf("CAST(CAST(regexp_replace(CAST(to_json(%s) AS VARCHAR), %s) AS JSON) AS %s)",
+              q, pat, ty),
+      q
+    )
+  )
+  paste0("SELECT ", paste(expr, "AS", q, collapse = ", "),
+         " FROM (", query, ")")
+}
+
+#' Is a string an OpenAlex ID (bare, `openalex:` or long form)?
 #' @noRd
 .oas_is_id <- function(x) {
-  grepl("^(https?://openalex\\.org/)?[WwAaSsIiCcPpFfTtKkGg][0-9]+$", trimws(x))
+  grepl("^(https?://openalex\\.org/|openalex:)?[WwAaSsIiCcPpFfTtKkGg][0-9]+$",
+        trimws(x), ignore.case = TRUE)
 }
 
 # -- DOIs -------------------------------------------------------------------

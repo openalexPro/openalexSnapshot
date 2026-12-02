@@ -35,6 +35,9 @@
   }
 
   ids <- unique(.oas_normalize_id(ids))
+  # The index holds the corpus' own id form: URLs for the snapshot, bare for
+  # a corpus written under standard 0.2. Match both.
+  keys <- c(ids, .oas_bare_id(ids))
   if (isTRUE(verbose)) message("Looking up ", length(ids), " ids ...")
 
   # Build the partition file list in R rather than globbing the whole index.
@@ -52,7 +55,7 @@
   }
 
   matches <- arrow::open_dataset(parts, format = "parquet") |>
-    dplyr::filter(.data$id %in% ids) |>
+    dplyr::filter(.data$id %in% keys) |>
     dplyr::collect()
 
   if (is.null(matches) || nrow(matches) == 0L) {
@@ -119,7 +122,7 @@
   # environment, so anything large left in it ships to every worker even though
   # the closure never names it. `matches` (one row per hit) and `ids` made the
   # closure ~1 GiB for a big id set and tripped future.globals.maxSize.
-  rm(matches, ids, parts)
+  rm(matches, ids, keys, parts)
 
   oopts <- options(future.globals.maxSize = 1e9)
   on.exit(options(oopts), add = TRUE)
@@ -154,7 +157,9 @@
         # A failed file is an error, not a warning: an extract missing whole
         # source files is not a result, and a warning let callers (e.g. a
         # targets pipeline) record it as complete.
-        out <- tryCatch(
+        out <- tryCatch({
+          # Bare OpenAlex ids in what we return or write (STANDARD I1).
+          body <- .oas_bare_ids_sql(wcon, body)
           if (!is.null(output)) {
             of <- file.path(output, paste0("part_", key))
             DBI::dbExecute(wcon, paste0(
@@ -164,7 +169,7 @@
             length(file_chunks[[i]])
           } else {
             DBI::dbGetQuery(wcon, body)
-          },
+          }},
           error = function(e) {
             stop("Failed to read from ", pq, ": ", conditionMessage(e),
                  call. = FALSE)

@@ -92,6 +92,13 @@ devtools::check()         # Full R CMD CHECK
   `project_dir` convention for API work)
 - OpenAlex IDs accepted in both short form (`W2741809807`) and long form
   (`https://openalex.org/W2741809807`)
+- **Output IDs are bare** (STANDARD 0.2, I1). The snapshot and all indexes keep
+  URL ids (`.oas_normalize_id()` is the internal match key, and the cite index
+  builds URLs); conversion happens only at the output boundary:
+  `.oas_bare_ids_sql()` wraps every record query in `lookup_by_id()` (strings,
+  JSON text, and nested columns via `to_json()` + cast back to their type),
+  `.oas_bare_id()` for edges and `doi_to_id()`. Path-like ids stay URLs.
+  `lookup_by_id()` matches both forms, so an index over a bare-id corpus works too
 - Index files live alongside the dataset Parquet directory. Two shapes:
   - `<dataset>_doi_idx.parquet` — a single sorted **file**
   - `<dataset>_id_idx/` and `<dataset>_cite_idx/` — hive **directories**, partitioned

@@ -10,9 +10,9 @@
 #' @param root_dir Root directory containing `parquet/` and the dataset indexes
 #'   produced by [build_corpus_index()]. Index files are expected at
 #'   `<root_dir>/parquet/<dataset>_id_idx/`.
-#' @param ids Character vector of OpenAlex IDs to retrieve. Can be long form
-#'   (e.g. `"https://openalex.org/W2741809807"`) or short form
-#'   (e.g. `"W2741809807"`). Duplicates are dropped: each id is returned at
+#' @param ids Character vector of OpenAlex IDs to retrieve. Can be bare
+#'   (e.g. `"W2741809807"`) or long form
+#'   (e.g. `"https://openalex.org/W2741809807"`). Duplicates are dropped: each id is returned at
 #'   most once. If the index holds an id in more than one source file, the
 #'   record from the latest `updated_date=` partition is kept.
 #' @param project_dir Project output directory. Extracted Parquet files are
@@ -64,6 +64,12 @@
 #' * `index_file` mode, `output` is `NULL`: returns a data frame of matching
 #'   records.
 #' * `root_dir` mode: invisibly returns `project_dir`.
+#'
+#' OpenAlex entity IDs in the returned or written records are bare
+#' (`"W2741809807"`, ecosystem standard I1): `id`, `referenced_works`,
+#' `related_works` and nested ids. The snapshot itself and its indexes keep
+#' the URL form; the conversion happens on the way out. Path-like ids
+#' (`https://openalex.org/domains/2`) are left as they are.
 #'
 #' @seealso [build_corpus_index()] for building the required index.
 #'

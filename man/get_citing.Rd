@@ -44,7 +44,7 @@ get_cited(
 \item{keypaper}{Character \strong{vector} of one or more keypapers. Forms may be
 mixed freely in a single call:
 \itemize{
-\item short OpenAlex ID, \code{"W3045921891"}
+\item bare OpenAlex ID, \code{"W3045921891"}
 \item long OpenAlex ID, \code{"https://openalex.org/W3045921891"}
 \item bare DOI, \code{"10.1016/j.joi.2017.08.007"}
 \item DOI with resolver, \code{"https://doi.org/10.7717/peerj.4375"}
@@ -57,7 +57,8 @@ parquet directory itself.}
 
 \item{return}{What to return:
 \itemize{
-\item \code{"edges"} (default) -- a data frame of \code{from}/\code{to} long-form IDs, where
+\item \code{"edges"} (default) -- a data frame of \code{from}/\code{to} bare OpenAlex IDs
+(\code{"W3045921891"}), where
 a row \verb{A, B} means \strong{A cites B}. This keeps the mapping between each
 keypaper and its neighbours, which a flat ID vector would lose when
 \code{keypaper} has length > 1, and it is directly \code{rbind}-able into a
