@@ -7,24 +7,6 @@
 
 # -- connections ------------------------------------------------------------
 
-#' Open a configured in-memory DuckDB connection
-#'
-#' @param memory_limit DuckDB memory limit, e.g. `"8GB"`. `NULL` for default.
-#' @param temp_dir Spill directory. `NULL` for the DuckDB default.
-#' @param threads Thread count. `NULL` for the DuckDB default.
-#' @param preserve_order Value for `preserve_insertion_order`. Set `FALSE` for
-#'   throughput; set `TRUE` whenever the statement's `ORDER BY` must survive
-#'   into the written parquet, which is what makes row-group pruning work.
-#' @return A DBI connection. The caller is responsible for disconnecting.
-#' @noRd
-#' Default operator
-#'
-#' Defined locally: base R only gained `%||%` in 4.4.
-#'
-#' @keywords internal
-#' @noRd
-`%||%` <- function(x, y) if (is.null(x)) y else x
-
 #' DuckDB driver without the storage-location message
 #'
 #' duckdb >= 2.0.0 announces where it keeps extensions and secrets every
@@ -48,6 +30,16 @@
   duckdb::duckdb(shared_home = dir.exists("~/.duckdb"))
 }
 
+#' Open a configured in-memory DuckDB connection
+#'
+#' @param memory_limit DuckDB memory limit, e.g. `"8GB"`. `NULL` for default.
+#' @param temp_dir Spill directory. `NULL` for the DuckDB default.
+#' @param threads Thread count. `NULL` for the DuckDB default.
+#' @param preserve_order Value for `preserve_insertion_order`. Set `FALSE` for
+#'   throughput; set `TRUE` whenever the statement's `ORDER BY` must survive
+#'   into the written parquet, which is what makes row-group pruning work.
+#' @return A DBI connection. The caller is responsible for disconnecting.
+#' @noRd
 .oas_con <- function(memory_limit = NULL,
                      temp_dir = NULL,
                      threads = NULL,
