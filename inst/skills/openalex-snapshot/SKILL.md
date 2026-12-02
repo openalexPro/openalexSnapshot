@@ -102,9 +102,10 @@ sync). Also settable as `OPENALEXSNAPSHOT_CHECK_INDEX_STALENESS`.
 - Set `memory_limit` with `workers`: DuckDB's default is ~80% of RAM *per worker*.
 - After updating the snapshot, rebuild the indexes; a stale index points to rows
   that moved.
-- `lookup_by_id(project_folder = …)` writes plain Parquet extracts
-  (`snapshot_extract_<dataset>/`), not a full ecosystem corpus (no `_dataset.json`
-  or link table).
+- A works extract written to disk (`snapshot_extract_works/`, or `output =`) gets a
+  `_dataset.json` naming the snapshot release (newest `updated_date=`), but its files
+  are not in `query=` partitions and it has no link table. Extracts of other
+  entities get no `_dataset.json`.
 - The snapshot is only as current as its download; recent works may be missing.
 - `backend = "rust"` is gone (errors); the package is pure R.
 

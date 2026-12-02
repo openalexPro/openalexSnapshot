@@ -1,5 +1,9 @@
 # openalexSnapshot (development version)
 
+* A works extract written by `lookup_by_id()` (and so `get_cited()`/`get_citing()`
+  with `return = "records"` and `output`) carries a `_dataset.json` (STANDARD D1, T2),
+  recording the snapshot release (its newest `updated_date=` partition) in
+  `derived_from`.
 * Agent skill `openalex-snapshot` in `inst/skills` (STANDARD P11,
   openalexPro/openalexPro_Ecosystem#7); install it with
   `openalexEcosystemCore::skill_install(which = "packages")`.

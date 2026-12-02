@@ -418,3 +418,31 @@
   }
   "r"
 }
+
+#' Release of a snapshot dataset: its newest `updated_date=` partition
+#'
+#' Deterministic, unlike the index build time, and it names the state of the
+#' data. `NULL` when the folder has no such partitions.
+#' @noRd
+.oas_snapshot_release <- function(corpus_dir) {
+  d <- list.dirs(corpus_dir, full.names = FALSE, recursive = FALSE)
+  d <- sub("^updated_date=", "", grep("^updated_date=", d, value = TRUE))
+  if (length(d)) max(d)
+}
+
+#' Write `_dataset.json` for a works extract (STANDARD D1, T2)
+#'
+#' Only works extracts are corpora; extracts of other entities get none.
+#' @noRd
+.oas_write_dataset_json <- function(output, index_file) {
+  if (!dir.exists(output) || sub("_id_idx$", "", basename(index_file)) != "works") {
+    return(invisible(NULL))
+  }
+  meta <- .oas_read_index_meta(index_file)
+  release <- if (!is.null(meta$corpus_dir)) .oas_snapshot_release(meta$corpus_dir[[1L]])
+  openalexEcosystemCore::write_dataset_json(
+    output, "openalexSnapshot", utils::packageVersion("openalexSnapshot"), "snapshot",
+    id_format = "<id>", partition_keys = character(),
+    derived_from = list(c(list(source = "openalex-snapshot"), if (!is.null(release)) list(release = release)))
+  )
+}

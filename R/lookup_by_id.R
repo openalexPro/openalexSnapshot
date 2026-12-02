@@ -53,6 +53,10 @@
 #'   `project_folder` instead). Each source file is written to its own part,
 #'   and a file that fails to read or write is an error, not a warning.
 #'
+#' A works extract written to disk is a corpus: it gets a `_dataset.json`
+#' (STANDARD D1) naming the snapshot release (its newest `updated_date=`) in
+#' `derived_from`. Its files are not partitioned by `query=`.
+#'
 #' @return
 #' * `index_file` mode, `output` not `NULL`: invisibly returns `output`.
 #' * `index_file` mode, `output` is `NULL`: returns a data frame of matching
@@ -135,6 +139,7 @@ lookup_by_id <- function(
     # directory and read the parquet back; that is gone with it.
     if (is.null(output)) return(lookup_one(index_file, NULL))
     lookup_one(index_file, output)
+    .oas_write_dataset_json(output, index_file)
     return(invisible(output))
   }
 
@@ -179,6 +184,7 @@ lookup_by_id <- function(
     }
 
     lookup_one(idx_path, ds_output)
+    .oas_write_dataset_json(ds_output, idx_path)
   }
 
   invisible(project_folder)

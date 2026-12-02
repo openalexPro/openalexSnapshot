@@ -55,7 +55,11 @@ is \code{NULL} (sequential).}
 files when using \code{index_file} mode. If \code{NULL} (default), results are
 returned as a data frame. Ignored when \code{root_dir} is used (use
 \code{project_folder} instead). Each source file is written to its own part,
-and a file that fails to read or write is an error, not a warning.}
+and a file that fails to read or write is an error, not a warning.
+
+A works extract written to disk is a corpus: it gets a \verb{_dataset.json}
+(STANDARD D1) naming the snapshot release (its newest \verb{updated_date=}) in
+\code{derived_from}. Its files are not partitioned by \verb{query=}.}
 
 \item{backend}{Retained only so that existing calls passing
 \code{backend = "rust"} get an explanatory error: the compiled backend was

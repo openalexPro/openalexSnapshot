@@ -35,6 +35,13 @@ test_that("root_dir mode writes one extract per dataset into project_folder", {
   expect_true(dir.exists(out))
   got <- dplyr::collect(arrow::open_dataset(out))
   expect_setequal(got$id, tiny_ids()[1:3])
+
+  # a works extract is a corpus with a deterministic _dataset.json (D1, D2, T2)
+  ds <- jsonlite::read_json(file.path(out, "_dataset.json"))
+  expect_equal(ds$writer$prefix, "snapshot")
+  expect_equal(ds$id_format, "<id>")
+  expect_equal(ds$derived_from[[1]]$source, "openalex-snapshot")
+  expect_equal(ds$content, openalexEcosystemCore:::content_fingerprint(out))
 })
 
 test_that("root_dir mode skips datasets that have no index", {
