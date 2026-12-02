@@ -5,7 +5,7 @@
 #'
 #' Paths can be supplied as a `root_dir` + `data_sets` pair (which
 #' automatically locates the correct index files and writes output into
-#' `project_dir`) or as an explicit `index_file` for direct use.
+#' `project_folder`) or as an explicit `index_file` for direct use.
 #'
 #' @param root_dir Root directory containing `parquet/` and the dataset indexes
 #'   produced by [build_corpus_index()]. Index files are expected at
@@ -15,8 +15,8 @@
 #'   (e.g. `"https://openalex.org/W2741809807"`). Duplicates are dropped: each id is returned at
 #'   most once. If the index holds an id in more than one source file, the
 #'   record from the latest `updated_date=` partition is kept.
-#' @param project_dir Project output directory. Extracted Parquet files are
-#'   written to `<project_dir>/snapshot_extract_<dataset>/`. Only used when
+#' @param project_folder Project output directory. Extracted Parquet files are
+#'   written to `<project_folder>/snapshot_extract_<dataset>/`. Only used when
 #'   `root_dir` is provided.
 #' @param data_sets Character vector of dataset names to search (e.g.
 #'   `c("works", "authors")`). `NULL` searches all indexed datasets under
@@ -27,7 +27,7 @@
 #' @param verbose Print progress messages. Default is `TRUE`.
 #' @param index_file Explicit path to an index Parquet file created by
 #'   [build_corpus_index()]. When provided, `root_dir`, `data_sets`, and
-#'   `project_dir` are ignored.
+#'   `project_folder` are ignored.
 #' @param backend Retained only so that existing calls passing
 #'   `backend = "rust"` get an explanatory error. The compiled backend was
 #'   removed in 0.1.0; the package is pure R. `"auto"` (the default) and
@@ -56,14 +56,14 @@
 #' @param output Path to an output directory for writing results as Parquet
 #'   files when using `index_file` mode. If `NULL` (default), results are
 #'   returned as a data frame. Ignored when `root_dir` is used (use
-#'   `project_dir` instead). Each source file is written to its own part,
+#'   `project_folder` instead). Each source file is written to its own part,
 #'   and a file that fails to read or write is an error, not a warning.
 #'
 #' @return
 #' * `index_file` mode, `output` not `NULL`: invisibly returns `output`.
 #' * `index_file` mode, `output` is `NULL`: returns a data frame of matching
 #'   records.
-#' * `root_dir` mode: invisibly returns `project_dir`.
+#' * `root_dir` mode: invisibly returns `project_folder`.
 #'
 #' OpenAlex entity IDs in the returned or written records are bare
 #' (`"W2741809807"`, ecosystem standard I1): `id`, `referenced_works`,
@@ -82,7 +82,7 @@
 #' lookup_by_id(
 #'   root_dir    = "/Volumes/openalex",
 #'   ids         = c("W2741809807", "W1234567890"),
-#'   project_dir = "my_project",
+#'   project_folder = "my_project",
 #'   data_sets   = "works"
 #' )
 #'
@@ -105,7 +105,7 @@
 lookup_by_id <- function(
   root_dir    = NULL,
   ids,
-  project_dir = NULL,
+  project_folder = NULL,
   data_sets   = NULL,
   workers     = NULL,
   progress    = TRUE,
@@ -167,8 +167,8 @@ lookup_by_id <- function(
     )
   }
 
-  if (!is.null(project_dir)) {
-    dir.create(project_dir, recursive = TRUE, showWarnings = FALSE)
+  if (!is.null(project_folder)) {
+    dir.create(project_folder, recursive = TRUE, showWarnings = FALSE)
   }
 
   for (ds in data_sets) {
@@ -178,14 +178,14 @@ lookup_by_id <- function(
       next
     }
 
-    ds_output <- if (!is.null(project_dir)) {
-      file.path(project_dir, paste0("snapshot_extract_", ds))
+    ds_output <- if (!is.null(project_folder)) {
+      file.path(project_folder, paste0("snapshot_extract_", ds))
     } else {
-      stop("project_dir must be provided in root_dir mode.", call. = FALSE)
+      stop("project_folder must be provided in root_dir mode.", call. = FALSE)
     }
 
     lookup_one(idx_path, ds_output)
   }
 
-  invisible(project_dir)
+  invisible(project_folder)
 }

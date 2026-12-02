@@ -17,9 +17,9 @@ test_that("no output carries a URL-form OpenAlex id (I1)", {
   src$ids <- data.frame(openalex = src$id)
   arrow::write_parquet(src, f)
   root <- file.path(tmp, "parquet")
-  build_corpus_index(corpus_dir = corpus, verbose = FALSE)
-  build_doi_index(corpus_dir = corpus, verbose = FALSE)
-  build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  build_corpus_index(corpus = corpus, verbose = FALSE)
+  build_doi_index(corpus = corpus, verbose = FALSE)
+  build_citation_index(corpus = corpus, verbose = FALSE)
   idx <- file.path(root, "works_id_idx")
 
   no_url <- function(x) {

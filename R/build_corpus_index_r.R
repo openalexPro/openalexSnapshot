@@ -35,7 +35,7 @@
                                  overwrite = FALSE,
                                  verbose = TRUE) {
   if (!dir.exists(corpus_dir)) {
-    stop("corpus_dir does not exist: ", corpus_dir, call. = FALSE)
+    stop("corpus does not exist: ", corpus_dir, call. = FALSE)
   }
 
   corpus_dir  <- normalizePath(corpus_dir)

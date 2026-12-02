@@ -1,5 +1,9 @@
 # openalexSnapshot (development version)
 
+* **Breaking:** argument names follow STANDARD P10 (openalexPro/openalexPro_Ecosystem#8):
+  `build_citation_index(corpus)`, `build_corpus_index(corpus)` and
+  `build_doi_index(corpus)` (was `corpus_dir`); `lookup_by_id(project_folder)`
+  (was `project_dir`).
 * Uses the shared helpers of openalexEcosystemCore
   (openalexPro/openalexPro_Ecosystem#8). Visible changes: an `NA` in
   `add_columns` becomes SQL `NULL` instead of the string `"NA"`; an empty

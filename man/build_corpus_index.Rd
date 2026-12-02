@@ -14,7 +14,7 @@ build_corpus_index(
   block_size = NULL,
   overwrite = FALSE,
   verbose = TRUE,
-  corpus_dir = NULL,
+  corpus = NULL,
   backend = c("auto", "r", "rust")
 )
 }
@@ -26,7 +26,7 @@ by the snapshot conversion pipeline. If provided, the index for each dataset in
 \item{data_sets}{Character vector of dataset names to index (e.g.
 \code{c("works", "authors")}). \code{NULL} indexes all datasets found under
 \verb{<root_dir>/parquet/}, skipping hidden folders and index folders
-(names ending in \verb{_idx}). Ignored when \code{corpus_dir} is provided.}
+(names ending in \verb{_idx}). Ignored when \code{corpus} is provided.}
 
 \item{workers}{Number of parallel workers for Stage 1 indexing. Default is
 \code{NULL} (sequential).}
@@ -61,7 +61,7 @@ almost nothing. Pass a value explicitly to override.}
 
 \item{verbose}{Print progress messages. Default is \code{TRUE}.}
 
-\item{corpus_dir}{Explicit path to a single dataset Parquet directory (e.g.
+\item{corpus}{Explicit path to a single dataset Parquet directory (e.g.
 \code{"/Volumes/openalex/parquet/works"}). The index is written as a sibling
 directory: \verb{<parent>/<basename>_id_idx/}. When this is provided,
 \code{root_dir} and \code{data_sets} are ignored.}
@@ -79,7 +79,7 @@ binary. \code{"r"} forces pure R and is always available. \code{"rust"} forces t
 compiled path and errors if it is not loaded.}
 }
 \value{
-When \code{corpus_dir} is provided, invisibly returns the path to the
+When \code{corpus} is provided, invisibly returns the path to the
 created index file. When \code{root_dir} is used, invisibly returns \code{root_dir}.
 }
 \description{
@@ -96,7 +96,7 @@ resume support).
 }
 
 Paths can be supplied as a single \code{root_dir} (which iterates over all
-requested \code{data_sets}) or as an explicit \code{corpus_dir} pointing to a single
+requested \code{data_sets}) or as an explicit \code{corpus} pointing to a single
 dataset directory.
 
 A hive-partitioned directory, not a single file:

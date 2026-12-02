@@ -5,7 +5,7 @@ test_that("build_citation_index() produces the documented layout and schema", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
 
-  idx <- build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  idx <- build_citation_index(corpus = corpus, verbose = FALSE)
   expect_true(dir.exists(idx))
   expect_match(idx, "works_cite_idx$")
 
@@ -29,7 +29,7 @@ test_that("build_citation_index() produces the documented layout and schema", {
 test_that("the edge set is exactly the unnested referenced_works", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  idx <- build_citation_index(corpus = corpus, verbose = FALSE)
 
   src <- dplyr::collect(arrow::open_dataset(corpus))
   expected <- sum(vapply(src$referenced_works, function(x) {
@@ -46,7 +46,7 @@ test_that("the edge set is exactly the unnested referenced_works", {
 test_that("_index_meta.parquet records what the query side needs", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_citation_index(corpus_dir = corpus, block_size = 1e7,
+  idx <- build_citation_index(corpus = corpus, block_size = 1e7,
                               verbose = FALSE)
 
   meta <- .oas_read_index_meta(idx)
@@ -65,7 +65,7 @@ test_that("each partition is sorted by (cited_id, citing_id)", {
   # that wrong degrades every query to a scan with no visible error.
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  idx <- build_citation_index(corpus = corpus, verbose = FALSE)
 
   for (f in list.files(idx, pattern = "part-0\\.parquet$", recursive = TRUE,
                        full.names = TRUE)) {
@@ -78,12 +78,12 @@ test_that("block_size controls the partition count", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
 
-  fine <- build_citation_index(corpus_dir = corpus, block_size = 1e6,
+  fine <- build_citation_index(corpus = corpus, block_size = 1e6,
                                verbose = FALSE)
   n_fine <- length(list.dirs(fine, recursive = FALSE))
   unlink(fine, recursive = TRUE)
 
-  coarse <- build_citation_index(corpus_dir = corpus, block_size = 1e8,
+  coarse <- build_citation_index(corpus = corpus, block_size = 1e8,
                                  verbose = FALSE)
   n_coarse <- length(list.dirs(coarse, recursive = FALSE))
 
@@ -93,21 +93,21 @@ test_that("block_size controls the partition count", {
 test_that("build_citation_index() skips a complete index unless overwritten", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  idx <- build_citation_index(corpus = corpus, verbose = FALSE)
   meta_before <- .oas_read_index_meta(idx)$built_at
 
-  expect_message(build_citation_index(corpus_dir = corpus, verbose = FALSE),
+  expect_message(build_citation_index(corpus = corpus, verbose = FALSE),
                  "creation skipped")
   expect_equal(.oas_read_index_meta(idx)$built_at, meta_before)
 
-  build_citation_index(corpus_dir = corpus, overwrite = TRUE, verbose = FALSE)
+  build_citation_index(corpus = corpus, overwrite = TRUE, verbose = FALSE)
   expect_true(file.exists(file.path(idx, "_index_meta.parquet")))
 })
 
 test_that("an index without _index_meta.parquet is reported as incomplete", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  idx <- build_citation_index(corpus = corpus, verbose = FALSE)
   unlink(file.path(idx, "_index_meta.parquet"))
 
   expect_error(
@@ -126,7 +126,7 @@ test_that("a native VARCHAR[] referenced_works gives the same edges as JSON", {
   # corpus uses a JSON string. Both must produce an identical index.
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  json_idx <- build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  json_idx <- build_citation_index(corpus = corpus, verbose = FALSE)
   json_edges <- dplyr::collect(arrow::open_dataset(
     list.files(json_idx, pattern = "part-0\\.parquet$", recursive = TRUE,
                full.names = TRUE)))
@@ -149,7 +149,7 @@ test_that("a native VARCHAR[] referenced_works gives the same edges as JSON", {
     "native_list"
   )
 
-  list_idx <- build_citation_index(corpus_dir = corpus2, verbose = FALSE)
+  list_idx <- build_citation_index(corpus = corpus2, verbose = FALSE)
   list_edges <- dplyr::collect(arrow::open_dataset(
     list.files(list_idx, pattern = "part-0\\.parquet$", recursive = TRUE,
                full.names = TRUE)))
@@ -166,7 +166,7 @@ test_that("indexing a dataset without referenced_works fails clearly", {
   arrow::write_parquet(data.frame(id = "https://openalex.org/A1", x = 1),
                        file.path(d, "part_0000.parquet"))
   expect_error(
-    build_citation_index(corpus_dir = file.path(tmp, "parquet", "authors"),
+    build_citation_index(corpus = file.path(tmp, "parquet", "authors"),
                          verbose = FALSE),
     "referenced_works"
   )
@@ -183,13 +183,13 @@ test_that("a parallel multi-batch build matches a sequential one", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
 
-  seq_idx <- build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  seq_idx <- build_citation_index(corpus = corpus, verbose = FALSE)
   seq_edges <- dplyr::collect(arrow::open_dataset(
     list.files(seq_idx, pattern = "part-0\\.parquet$", recursive = TRUE,
                full.names = TRUE)))
   unlink(seq_idx, recursive = TRUE)
 
-  par_idx <- build_citation_index(corpus_dir = corpus, workers = 4,
+  par_idx <- build_citation_index(corpus = corpus, workers = 4,
                                   batch_bytes = 1, verbose = FALSE)
   par_edges <- dplyr::collect(arrow::open_dataset(
     list.files(par_idx, pattern = "part-0\\.parquet$", recursive = TRUE,
@@ -207,7 +207,7 @@ test_that("temp_dir defaults to local disk, not beside the index", {
   # against 0.76 s/batch. The default must not walk into that.
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  idx <- build_citation_index(corpus = corpus, verbose = FALSE)
 
   # nothing left beside the index on the corpus volume
   expect_false(dir.exists(paste0(idx, "_tmp")))
@@ -233,13 +233,13 @@ n_ref_edges <- function(corpus) {
   }, integer(1)))
 }
 
-test_that("build_citation_index() needs root_dir or corpus_dir", {
+test_that("build_citation_index() needs root_dir or corpus", {
   expect_error(build_citation_index(verbose = FALSE),
-               "Provide either `root_dir` or `corpus_dir`")
+               "Provide either `root_dir` or `corpus`")
   expect_error(
-    build_citation_index(corpus_dir = file.path(withr::local_tempdir(), "nope"),
+    build_citation_index(corpus = file.path(withr::local_tempdir(), "nope"),
                          verbose = FALSE),
-    "corpus_dir does not exist"
+    "corpus does not exist"
   )
 })
 
@@ -259,7 +259,7 @@ test_that("verbose = TRUE reports both stages and a matching edge count", {
   corpus <- make_tiny_corpus(tmp)
 
   msgs <- capture_messages(
-    idx <- build_citation_index(corpus_dir = corpus, verbose = TRUE)
+    idx <- build_citation_index(corpus = corpus, verbose = TRUE)
   )
   n_edges <- as.numeric(.oas_read_index_meta(idx)$n_edges)
   expect_match(msgs, "^Building citation index from: ", all = FALSE)
@@ -282,7 +282,7 @@ test_that("an interrupted build resumes its completed Stage-1 batches", {
       stop("simulated interruption")
     })
     expect_error(
-      build_citation_index(corpus_dir = corpus, temp_dir = work,
+      build_citation_index(corpus = corpus, temp_dir = work,
                            verbose = FALSE),
       "simulated interruption"
     )
@@ -293,7 +293,7 @@ test_that("an interrupted build resumes its completed Stage-1 batches", {
   local_mocked_bindings(.oas_stage1_sql = function(...) {
     stop("a completed batch was re-extracted")
   })
-  idx <- build_citation_index(corpus_dir = corpus, temp_dir = work,
+  idx <- build_citation_index(corpus = corpus, temp_dir = work,
                               verbose = FALSE)
   expect_true(file.exists(file.path(idx, "_index_meta.parquet")))
   expect_equal(as.numeric(.oas_read_index_meta(idx)$n_edges), n_ref_edges(corpus))
@@ -310,7 +310,7 @@ test_that("partial shards of an unfinished batch are cleared before re-running",
   dir.create(dirname(stale), recursive = TRUE)
   writeLines("not a parquet file", stale)
 
-  idx <- build_citation_index(corpus_dir = corpus, temp_dir = work,
+  idx <- build_citation_index(corpus = corpus, temp_dir = work,
                               block_size = 1e7, verbose = FALSE)
   expect_equal(as.numeric(.oas_read_index_meta(idx)$n_edges), n_ref_edges(corpus))
 })
@@ -329,7 +329,7 @@ test_that("batches that fail in the parallel pass are retried sequentially", {
   })
 
   msgs <- capture_messages(
-    idx <- build_citation_index(corpus_dir = corpus, retry_memory_limit = "1GB",
+    idx <- build_citation_index(corpus = corpus, retry_memory_limit = "1GB",
                                 verbose = TRUE)
   )
   expect_match(msgs, "1 batch\\(es\\) exceeded the per-worker memory limit",
@@ -345,7 +345,7 @@ test_that("a batch that also fails its sequential retry is a clear error", {
     "SELECT * FROM no_such_table"
   })
   expect_error(
-    build_citation_index(corpus_dir = corpus, retry_memory_limit = "1GB",
+    build_citation_index(corpus = corpus, retry_memory_limit = "1GB",
                          temp_dir = file.path(tmp, "work"), verbose = FALSE),
     "Batch 1 failed even on a sequential retry with 1GB.*Lower `batch_bytes`"
   )
@@ -362,7 +362,7 @@ test_that("a corpus with no references at all fails clearly", {
     file.path(d, "part_0000.parquet")
   )
   expect_error(
-    build_citation_index(corpus_dir = file.path(tmp, "parquet", "works"),
+    build_citation_index(corpus = file.path(tmp, "parquet", "works"),
                          temp_dir = file.path(tmp, "work"), verbose = FALSE),
     "No edges were extracted"
   )

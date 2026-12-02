@@ -4,9 +4,9 @@
 setup_indexed <- function(env = parent.frame()) {
   tmp <- withr::local_tempdir(.local_envir = env)
   corpus <- make_tiny_corpus(tmp)
-  build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
-  build_doi_index(corpus_dir = corpus, verbose = FALSE)
-  build_citation_index(corpus_dir = corpus, verbose = FALSE)
+  build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
+  build_doi_index(corpus = corpus, verbose = FALSE)
+  build_citation_index(corpus = corpus, verbose = FALSE)
   list(root = file.path(tmp, "parquet"), corpus = corpus)
 }
 
@@ -136,7 +136,7 @@ test_that("an unresolvable DOI warns rather than failing silently", {
 test_that("a missing citation index names the builder that creates it", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   expect_error(
     get_citing("W1000000", root_dir = file.path(tmp, "parquet"), verbose = FALSE),
@@ -152,7 +152,7 @@ test_that("get_cited() needs no citation index", {
   # Asymmetry worth pinning: the cited direction is just referenced_works.
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   expect_no_error(
     get_cited("W9000000", root_dir = file.path(tmp, "parquet"), verbose = FALSE)
@@ -256,7 +256,7 @@ test_that("get_cited() reads a native VARCHAR[] referenced_works", {
       x, gregexpr("https://openalex\\.org/W[0-9]+", x)))
   })
   arrow::write_parquet(src, f)
-  build_corpus_index(corpus_dir = corpus, verbose = FALSE)
+  build_corpus_index(corpus = corpus, verbose = FALSE)
 
   kp <- src$id[5]
   e <- get_cited(kp, root_dir = file.path(tmp, "parquet"), verbose = FALSE)

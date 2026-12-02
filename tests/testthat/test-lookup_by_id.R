@@ -7,7 +7,7 @@
 setup_id_index <- function(env = parent.frame()) {
   tmp <- withr::local_tempdir(.local_envir = env)
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, block_size = 1e7,
+  idx <- build_corpus_index(corpus = corpus, block_size = 1e7,
                             verbose = FALSE)
   list(tmp = tmp, corpus = corpus, idx = idx)
 }
@@ -23,12 +23,12 @@ test_that("lookup_by_id() requires root_dir or index_file", {
                "Provide either `root_dir` or `index_file`")
 })
 
-test_that("root_dir mode writes one extract per dataset into project_dir", {
+test_that("root_dir mode writes one extract per dataset into project_folder", {
   s <- setup_id_index()
   proj <- file.path(s$tmp, "project")
 
   res <- lookup_by_id(root_dir = s$tmp, ids = tiny_ids()[1:3],
-                      project_dir = proj, data_sets = "works",
+                      project_folder = proj, data_sets = "works",
                       verbose = FALSE)
   expect_equal(res, proj)
   out <- file.path(proj, "snapshot_extract_works")
@@ -43,7 +43,7 @@ test_that("root_dir mode skips datasets that have no index", {
 
   msgs <- capture_messages(
     lookup_by_id(root_dir = s$tmp, ids = tiny_ids()[1],
-                 project_dir = proj, data_sets = c("authors", "works"),
+                 project_folder = proj, data_sets = c("authors", "works"),
                  verbose = TRUE)
   )
   expect_match(msgs, "No index for dataset 'authors', skipping.",
@@ -51,12 +51,12 @@ test_that("root_dir mode skips datasets that have no index", {
   expect_equal(list.files(proj), "snapshot_extract_works")
 })
 
-test_that("root_dir mode requires project_dir", {
+test_that("root_dir mode requires project_folder", {
   s <- setup_id_index()
   expect_error(
     lookup_by_id(root_dir = s$tmp, ids = tiny_ids()[1], data_sets = "works",
                  verbose = FALSE),
-    "project_dir must be provided in root_dir mode"
+    "project_folder must be provided in root_dir mode"
   )
 })
 
@@ -65,7 +65,7 @@ test_that("root_dir mode errors when no index has been built", {
   make_tiny_corpus(tmp)
   expect_error(
     lookup_by_id(root_dir = tmp, ids = tiny_ids()[1],
-                 project_dir = file.path(tmp, "project"), verbose = FALSE),
+                 project_folder = file.path(tmp, "project"), verbose = FALSE),
     "No index files found under .*Run build_corpus_index\\(\\) first"
   )
 })
@@ -74,7 +74,7 @@ test_that("root_dir mode with data_sets = NULL discovers built indexes", {
   s <- setup_id_index()
   proj <- file.path(s$tmp, "project")
 
-  lookup_by_id(root_dir = s$tmp, ids = tiny_ids()[1:2], project_dir = proj,
+  lookup_by_id(root_dir = s$tmp, ids = tiny_ids()[1:2], project_folder = proj,
                verbose = FALSE)
   expect_equal(list.files(proj), "snapshot_extract_works")
 })
@@ -152,7 +152,7 @@ test_that("verbose = TRUE reports duplicate index entries being dropped", {
   dir.create(newer)
   file.copy(file.path(corpus, "updated_date=2020-01-01", "part_0000.parquet"),
             newer)
-  idx <- build_corpus_index(corpus_dir = corpus, verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, verbose = FALSE)
 
   msgs <- capture_messages(
     got <- lookup_by_id(ids = tiny_ids()[1:2], index_file = idx,

@@ -76,9 +76,9 @@
 #' @param compression Parquet compression codec.
 #' @param overwrite Rebuild an existing index.
 #' @param verbose Print progress.
-#' @param corpus_dir Explicit path to a single dataset Parquet directory.
+#' @param corpus Explicit path to a single dataset Parquet directory.
 #'
-#' @return Invisibly, the path to the index directory (`corpus_dir` mode) or
+#' @return Invisibly, the path to the index directory (`corpus` mode) or
 #'   `root_dir`.
 #'
 #' @details Each part file holds:
@@ -105,7 +105,7 @@ build_citation_index <- function(root_dir = NULL,
                                  compression = "zstd",
                                  overwrite = FALSE,
                                  verbose = TRUE,
-                                 corpus_dir = NULL) {
+                                 corpus = NULL) {
   build_one <- function(dir) {
     .oas_build_one_citation_index(
       corpus_dir = dir, workers = workers, memory_limit = memory_limit,
@@ -115,9 +115,9 @@ build_citation_index <- function(root_dir = NULL,
     )
   }
 
-  if (!is.null(corpus_dir)) return(invisible(build_one(corpus_dir)))
+  if (!is.null(corpus)) return(invisible(build_one(corpus)))
   if (is.null(root_dir)) {
-    stop("Provide either `root_dir` or `corpus_dir`.", call. = FALSE)
+    stop("Provide either `root_dir` or `corpus`.", call. = FALSE)
   }
   parquet_root <- .oas_parquet_root(root_dir)
   for (ds in data_sets) build_one(file.path(parquet_root, ds))
@@ -136,7 +136,7 @@ build_citation_index <- function(root_dir = NULL,
                                           overwrite = FALSE,
                                           verbose = TRUE) {
   if (!dir.exists(corpus_dir)) {
-    stop("corpus_dir does not exist: ", corpus_dir, call. = FALSE)
+    stop("corpus does not exist: ", corpus_dir, call. = FALSE)
   }
   corpus_dir  <- normalizePath(corpus_dir)
   parent_dir  <- dirname(corpus_dir)

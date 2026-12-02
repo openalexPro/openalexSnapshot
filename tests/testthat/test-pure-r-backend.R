@@ -20,7 +20,7 @@ test_that("build_corpus_index(backend = 'r') produces the documented schema", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
 
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
   expect_true(dir.exists(idx))
   expect_match(idx, "works_id_idx$")
   expect_true(file.exists(file.path(idx, "_index_meta.parquet")))
@@ -44,16 +44,16 @@ test_that("build_corpus_index(backend = 'r') produces the documented schema", {
 test_that("build_corpus_index(backend = 'r') respects overwrite", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
   before <- .oas_read_index_meta(idx)$built_at
 
   expect_message(
-    build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE),
+    build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE),
     "creation skipped"
   )
   expect_equal(.oas_read_index_meta(idx)$built_at, before)
 
-  build_corpus_index(corpus_dir = corpus, backend = "r", overwrite = TRUE,
+  build_corpus_index(corpus = corpus, backend = "r", overwrite = TRUE,
                      verbose = FALSE)
   expect_true(file.exists(idx))
 })
@@ -61,7 +61,7 @@ test_that("build_corpus_index(backend = 'r') respects overwrite", {
 test_that("lookup_by_id(backend = 'r') round-trips records", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
   ids <- tiny_ids()[1:3]
 
   got <- lookup_by_id(ids = ids, index_file = idx, backend = "r", verbose = FALSE)
@@ -74,7 +74,7 @@ test_that("lookup_by_id(backend = 'r') round-trips records", {
 test_that("lookup_by_id(backend = 'r') accepts short and long form ids alike", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   short <- lookup_by_id(ids = tiny_ids()[1], index_file = idx, backend = "r",
                         verbose = FALSE)
@@ -86,7 +86,7 @@ test_that("lookup_by_id(backend = 'r') accepts short and long form ids alike", {
 test_that("lookup_by_id(backend = 'r') projects columns", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   got <- lookup_by_id(ids = tiny_ids()[5], index_file = idx, backend = "r",
                       columns = c("id", "referenced_works"), verbose = FALSE)
@@ -96,7 +96,7 @@ test_that("lookup_by_id(backend = 'r') projects columns", {
 test_that("lookup_by_id(backend = 'r') injects add_columns as SQL literals", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   got <- lookup_by_id(
     ids = tiny_ids()[1:2], index_file = idx, backend = "r",
@@ -116,7 +116,7 @@ test_that("lookup_by_id(backend = 'r') injects add_columns as SQL literals", {
 test_that("lookup_by_id(backend = 'r') writes parquet when output is given", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
   out <- file.path(tmp, "extract")
 
   res <- lookup_by_id(ids = tiny_ids()[1:2], index_file = idx,
@@ -129,7 +129,7 @@ test_that("lookup_by_id(backend = 'r') writes parquet when output is given", {
 test_that("lookup_by_id(backend = 'r') reports no matches without erroring", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   expect_message(
     got <- lookup_by_id(ids = "W999999999", index_file = idx, backend = "r",
@@ -163,7 +163,7 @@ test_that("each id-index partition is sorted by id", {
   # Not cosmetic: this is the basis of pruning row groups rather than scanning.
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   for (f in list.files(idx, pattern = "part-0\\.parquet$", recursive = TRUE,
                        full.names = TRUE)) {
@@ -175,7 +175,7 @@ test_that("each id-index partition is sorted by id", {
 test_that("the id index spans several blocks and records block_size", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   blocks <- grep("^id_block=", list.dirs(idx, recursive = FALSE,
                                          full.names = FALSE), value = TRUE)
@@ -195,7 +195,7 @@ test_that("the id index spans several blocks and records block_size", {
 test_that("lookup_by_id() filters on id_block as well as id", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   # ids drawn from several different blocks must all still resolve
   ids <- tiny_ids()[c(1, 5, 9, 12)]
@@ -212,7 +212,7 @@ test_that("backend resolves to r, and the removed rust backend errors clearly", 
   # An explanatory error, not an opaque "unused argument": existing code may
   # still pass backend = "rust".
   expect_error(.oas_backend("rust"), "removed in openalexSnapshot 0.1.0")
-  expect_error(build_corpus_index(corpus_dir = ".", backend = "rust"),
+  expect_error(build_corpus_index(corpus = ".", backend = "rust"),
                "removed in openalexSnapshot")
 })
 
@@ -249,7 +249,7 @@ test_that("id extraction is generic, not works-only", {
   arrow::write_parquet(data.frame(id = ids, display_name = paste("Author", 1:10)),
                        file.path(d, "part_0000.parquet"))
 
-  idx <- build_corpus_index(corpus_dir = file.path(tmp, "parquet", "authors"),
+  idx <- build_corpus_index(corpus = file.path(tmp, "parquet", "authors"),
                             backend = "r", verbose = FALSE)
   got <- dplyr::collect(arrow::open_dataset(
     list.files(idx, pattern = "part-0\\.parquet$", recursive = TRUE,
@@ -343,7 +343,7 @@ test_that("parallel lookup workers do not spill into the working directory", {
   # path, which pro_snowball(snapshot=) drives in parallel, did not guard it.
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
   wd <- withr::local_tempdir()
   withr::local_dir(wd)
@@ -372,7 +372,7 @@ test_that("lookup_by_id(output=) writes the same schema it returns", {
   # that itself asked for file_row_number could not open the result at all.
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
   ids <- tiny_ids()[1:3]
 
   in_mem <- lookup_by_id(ids = ids, index_file = idx, backend = "r",
@@ -468,7 +468,7 @@ test_that("lookup_by_id(output=) keeps files that share a basename apart", {
   # silently lost most of its records.
   tmp <- withr::local_tempdir()
   corpus <- split_tiny_corpus(make_tiny_corpus(tmp))
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
   out <- file.path(tmp, "extract")
 
   lookup_by_id(ids = tiny_ids(), index_file = idx, backend = "r",
@@ -481,7 +481,7 @@ test_that("lookup_by_id(output=) keeps files that share a basename apart", {
 test_that("lookup_by_id() returns each id once", {
   tmp <- withr::local_tempdir()
   corpus <- split_tiny_corpus(make_tiny_corpus(tmp), dup = 2L)
-  idx <- build_corpus_index(corpus_dir = corpus, backend = "r", verbose = FALSE)
+  idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
   ids <- c(tiny_ids(), tiny_ids()[1:3])   # duplicated input ids as well
 
   res <- lookup_by_id(ids = ids, index_file = idx, backend = "r",

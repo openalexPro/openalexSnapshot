@@ -7,7 +7,7 @@
 lookup_by_id(
   root_dir = NULL,
   ids,
-  project_dir = NULL,
+  project_folder = NULL,
   data_sets = NULL,
   workers = NULL,
   progress = TRUE,
@@ -32,8 +32,8 @@ produced by \code{\link[=build_corpus_index]{build_corpus_index()}}. Index files
 most once. If the index holds an id in more than one source file, the
 record from the latest \verb{updated_date=} partition is kept.}
 
-\item{project_dir}{Project output directory. Extracted Parquet files are
-written to \verb{<project_dir>/snapshot_extract_<dataset>/}. Only used when
+\item{project_folder}{Project output directory. Extracted Parquet files are
+written to \verb{<project_folder>/snapshot_extract_<dataset>/}. Only used when
 \code{root_dir} is provided.}
 
 \item{data_sets}{Character vector of dataset names to search (e.g.
@@ -49,12 +49,12 @@ is \code{NULL} (sequential).}
 
 \item{index_file}{Explicit path to an index Parquet file created by
 \code{\link[=build_corpus_index]{build_corpus_index()}}. When provided, \code{root_dir}, \code{data_sets}, and
-\code{project_dir} are ignored.}
+\code{project_folder} are ignored.}
 
 \item{output}{Path to an output directory for writing results as Parquet
 files when using \code{index_file} mode. If \code{NULL} (default), results are
 returned as a data frame. Ignored when \code{root_dir} is used (use
-\code{project_dir} instead). Each source file is written to its own part,
+\code{project_folder} instead). Each source file is written to its own part,
 and a file that fails to read or write is an error, not a warning.}
 
 \item{backend}{Retained only so that existing calls passing
@@ -92,7 +92,7 @@ one: concurrent DuckDB instances write colliding
 \item \code{index_file} mode, \code{output} not \code{NULL}: invisibly returns \code{output}.
 \item \code{index_file} mode, \code{output} is \code{NULL}: returns a data frame of matching
 records.
-\item \code{root_dir} mode: invisibly returns \code{project_dir}.
+\item \code{root_dir} mode: invisibly returns \code{project_folder}.
 }
 
 OpenAlex entity IDs in the returned or written records are bare
@@ -108,7 +108,7 @@ efficiently and extract them from the Parquet corpus.
 \details{
 Paths can be supplied as a \code{root_dir} + \code{data_sets} pair (which
 automatically locates the correct index files and writes output into
-\code{project_dir}) or as an explicit \code{index_file} for direct use.
+\code{project_folder}) or as an explicit \code{index_file} for direct use.
 }
 \examples{
 \dontrun{
@@ -116,7 +116,7 @@ automatically locates the correct index files and writes output into
 lookup_by_id(
   root_dir    = "/Volumes/openalex",
   ids         = c("W2741809807", "W1234567890"),
-  project_dir = "my_project",
+  project_folder = "my_project",
   data_sets   = "works"
 )
 

@@ -2,13 +2,13 @@
 # the verbose path. Schema and lookup round-trips are in test-pure-r-backend.R.
 # make_tiny_corpus() lives in helper.R.
 
-test_that("build_corpus_index() needs root_dir or an existing corpus_dir", {
+test_that("build_corpus_index() needs root_dir or an existing corpus", {
   expect_error(build_corpus_index(verbose = FALSE),
-               "Provide either `root_dir` or `corpus_dir`")
+               "Provide either `root_dir` or `corpus`")
   expect_error(
-    build_corpus_index(corpus_dir = file.path(withr::local_tempdir(), "nope"),
+    build_corpus_index(corpus = file.path(withr::local_tempdir(), "nope"),
                        verbose = FALSE),
-    "corpus_dir does not exist"
+    "corpus does not exist"
   )
 })
 
@@ -54,7 +54,7 @@ test_that("verbose = TRUE reports the derived block_size and both stages", {
   corpus <- make_tiny_corpus(tmp)
 
   msgs <- capture_messages(
-    idx <- build_corpus_index(corpus_dir = corpus, verbose = TRUE)
+    idx <- build_corpus_index(corpus = corpus, verbose = TRUE)
   )
   bs <- as.numeric(.oas_read_index_meta(idx)$block_size)
   expect_match(msgs, paste0("derived block_size = ",
@@ -71,7 +71,7 @@ test_that("an explicit block_size is used as given, without deriving one", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
   msgs <- capture_messages(
-    idx <- build_corpus_index(corpus_dir = corpus, block_size = 1e7,
+    idx <- build_corpus_index(corpus = corpus, block_size = 1e7,
                               verbose = TRUE)
   )
   expect_false(any(grepl("derived block_size", msgs)))
@@ -88,7 +88,7 @@ test_that("an interrupted build resumes its completed Stage-1 batches", {
       stop("simulated interruption")
     })
     expect_error(
-      build_corpus_index(corpus_dir = corpus, temp_dir = work,
+      build_corpus_index(corpus = corpus, temp_dir = work,
                          block_size = 1e7, verbose = FALSE),
       "simulated interruption"
     )
@@ -97,7 +97,7 @@ test_that("an interrupted build resumes its completed Stage-1 batches", {
   expect_true(file.exists(marker))
   shards_before <- list.files(file.path(work, "shards"), recursive = TRUE)
 
-  idx <- build_corpus_index(corpus_dir = corpus, temp_dir = work,
+  idx <- build_corpus_index(corpus = corpus, temp_dir = work,
                             block_size = 1e7, verbose = FALSE)
   meta <- .oas_read_index_meta(idx)
   expect_equal(as.numeric(meta$n_rows), 12)
@@ -114,7 +114,7 @@ test_that("partial shards of an unfinished batch are cleared before re-running",
   dir.create(dirname(stale), recursive = TRUE)
   writeLines("not a parquet file", stale)
 
-  idx <- build_corpus_index(corpus_dir = corpus, temp_dir = work,
+  idx <- build_corpus_index(corpus = corpus, temp_dir = work,
                             block_size = 1e7, verbose = FALSE)
   expect_equal(as.numeric(.oas_read_index_meta(idx)$n_rows), 12)
 })
@@ -126,7 +126,7 @@ test_that("a corpus with no rows fails clearly", {
   arrow::write_parquet(data.frame(id = character(0)),
                        file.path(d, "part_0000.parquet"))
   expect_error(
-    build_corpus_index(corpus_dir = file.path(tmp, "parquet", "works"),
+    build_corpus_index(corpus = file.path(tmp, "parquet", "works"),
                        block_size = 1e7, temp_dir = file.path(tmp, "work"),
                        verbose = FALSE),
     "No index rows were produced"
@@ -141,7 +141,7 @@ test_that("a failed build does not poison a later build of another corpus", {
   arrow::write_parquet(data.frame(id = character(0)),
                        file.path(d, "part_0000.parquet"))
   expect_error(
-    build_corpus_index(corpus_dir = file.path(tmp1, "parquet", "works"),
+    build_corpus_index(corpus = file.path(tmp1, "parquet", "works"),
                        block_size = 1e7, verbose = FALSE),
     "No index rows were produced"
   )
@@ -152,7 +152,7 @@ test_that("a failed build does not poison a later build of another corpus", {
 
   # A different, valid corpus also named "works" must build from scratch.
   tmp2 <- withr::local_tempdir()
-  idx <- build_corpus_index(corpus_dir = make_tiny_corpus(tmp2),
+  idx <- build_corpus_index(corpus = make_tiny_corpus(tmp2),
                             block_size = 1e7, verbose = FALSE)
   expect_equal(as.numeric(.oas_read_index_meta(idx)$n_rows), 12)
 })

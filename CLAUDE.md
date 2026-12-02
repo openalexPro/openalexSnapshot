@@ -89,7 +89,7 @@ devtools::check()         # Full R CMD CHECK
 ## Key Conventions
 
 - `root_dir` is the standard top-level directory parameter (consistent with openalexPro's
-  `project_dir` convention for API work)
+  `project_folder` convention for API work)
 - OpenAlex IDs accepted in both short form (`W2741809807`) and long form
   (`https://openalex.org/W2741809807`)
 - **Output IDs are bare** (STANDARD 0.2, I1). The snapshot and all indexes keep
