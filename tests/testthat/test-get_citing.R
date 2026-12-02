@@ -172,7 +172,10 @@ test_that("a stale index warns but still answers", {
   )
   expect_gt(nrow(e), 0L)   # a frozen snapshot must stay usable
 
-  withr::local_options(openalexSnapshot.check_index_staleness = FALSE)
+  openalexEcosystemCore::eco_set("openalexSnapshot",
+    check_index_staleness = FALSE, .save = FALSE)
+  withr::defer(openalexEcosystemCore::eco_set("openalexSnapshot",
+    check_index_staleness = NULL, .save = FALSE))
   expect_no_warning(get_citing("W1000000", root_dir = s$root, verbose = FALSE))
 })
 

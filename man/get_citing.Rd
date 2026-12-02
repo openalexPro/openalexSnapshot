@@ -113,6 +113,11 @@ own \code{referenced_works} column, so it uses the ID index alone. \code{get_cit
 asks the opposite question, which the snapshot does not answer directly --
 \code{cited_by_api_url} is a URL -- so it needs the inverted index from
 \code{\link[=build_citation_index]{build_citation_index()}}.
+
+\code{get_citing()} warns when the citation index was built from a different
+number of files than the corpus now has. Turn the check off with
+\code{openalexEcosystemCore::eco_set("openalexSnapshot", check_index_staleness = FALSE)}
+(saved across sessions; add \code{.save = FALSE} for this session only).
 }
 \seealso{
 \code{\link[=build_citation_index]{build_citation_index()}}, \code{\link[=build_doi_index]{build_doi_index()}}, \code{\link[=lookup_by_id]{lookup_by_id()}}

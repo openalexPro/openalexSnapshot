@@ -10,6 +10,11 @@
 #' `cited_by_api_url` is a URL -- so it needs the inverted index from
 #' [build_citation_index()].
 #'
+#' `get_citing()` warns when the citation index was built from a different
+#' number of files than the corpus now has. Turn the check off with
+#' `openalexEcosystemCore::eco_set("openalexSnapshot", check_index_staleness = FALSE)`
+#' (saved across sessions; add `.save = FALSE` for this session only).
+#'
 #' @param keypaper Character **vector** of one or more keypapers. Forms may be
 #'   mixed freely in a single call:
 #'   * short OpenAlex ID, `"W3045921891"`
@@ -269,7 +274,7 @@ get_cited <- function(keypaper,
 #' @noRd
 .oas_warn_if_stale <- function(meta, verbose = TRUE) {
   if (is.null(meta) ||
-      !isTRUE(getOption("openalexSnapshot.check_index_staleness", TRUE))) {
+      !isTRUE(openalexEcosystemCore::eco_get("openalexSnapshot", "check_index_staleness"))) {
     return(invisible(NULL))
   }
   corpus <- meta$corpus_dir[[1L]]
@@ -280,7 +285,8 @@ get_cited <- function(keypaper,
     warning("The citation index was built from ", meta$n_source_files[[1L]],
             " files but the corpus now has ", length(files),
             ". Results may be incomplete; rebuild with overwrite = TRUE. ",
-            "Silence with options(openalexSnapshot.check_index_staleness = FALSE).",
+            "Silence with openalexEcosystemCore::eco_set(\"openalexSnapshot\", ",
+            "check_index_staleness = FALSE).",
             call. = FALSE)
   }
   invisible(NULL)

@@ -1,6 +1,12 @@
 # openalexSnapshot (development version)
 
 * Requires R >= 4.5, the ecosystem minimum (openalexPro/openalexPro_Ecosystem#8).
+* Breaking: the option `openalexSnapshot.check_index_staleness` is replaced by
+  the openalexEcosystemCore setting `check_index_staleness`; set it with
+  `openalexEcosystemCore::eco_set("openalexSnapshot", check_index_staleness = FALSE)`
+  (saved across sessions; `.save = FALSE` for this session only) or the
+  environment variable `OPENALEXSNAPSHOT_CHECK_INDEX_STALENESS`. The package
+  now imports openalexEcosystemCore (openalexPro/openalexPro_Ecosystem#8).
 
 # openalexSnapshot 0.3.6
 
