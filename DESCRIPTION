@@ -32,6 +32,7 @@ Imports:
     progressr,
     rlang
 Suggests:
+    jsonlite,
     knitr,
     pak,
     quarto,

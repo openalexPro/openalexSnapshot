@@ -16,8 +16,8 @@
 #'   most once. If the index holds an id in more than one source file, the
 #'   record from the latest `updated_date=` partition is kept.
 #' @param project_folder Project output directory. Extracted Parquet files are
-#'   written to `<project_folder>/snapshot_extract_<dataset>/`. Only used when
-#'   `root_dir` is provided.
+#'   written to `<project_folder>/snapshot_extract_<dataset>/query=<name>/`.
+#'   Only used when `root_dir` is provided.
 #' @param data_sets Character vector of dataset names to search (e.g.
 #'   `c("works", "authors")`). `NULL` searches all indexed datasets under
 #'   `<root_dir>/parquet/`. Ignored when `index_file` is provided.
@@ -47,15 +47,19 @@
 #'   literals**, matching `openalexPro::pro_request_parquet()`, so a logical
 #'   must be passed as `"TRUE"` and cast by the caller. Requires
 #'   `backend = "r"`.
+#' @param name Name of the extract: the records are written to the partition
+#'   `query=<name>/` of the output folder (STANDARD L2), with a `_query.json`
+#'   recording the lookup (Q1). A valid folder name; default `"snapshot"`.
 #' @param output Path to an output directory for writing results as Parquet
-#'   files when using `index_file` mode. If `NULL` (default), results are
+#'   files (below `query=<name>/`) when using `index_file` mode. If `NULL` (default), results are
 #'   returned as a data frame. Ignored when `root_dir` is used (use
 #'   `project_folder` instead). Each source file is written to its own part,
 #'   and a file that fails to read or write is an error, not a warning.
 #'
 #' A works extract written to disk is a corpus: it gets a `_dataset.json`
 #' (STANDARD D1) naming the snapshot release (its newest `updated_date=`) in
-#' `derived_from`. Its files are not partitioned by `query=`.
+#' `derived_from`, and its files are in the partition `query=<name>/` (L2)
+#' with a `_query.json` (Q1).
 #'
 #' @return
 #' * `index_file` mode, `output` not `NULL`: invisibly returns `output`.
@@ -114,11 +118,13 @@ lookup_by_id <- function(
   columns = NULL,
   add_columns = NULL,
   memory_limit = NULL,
-  temp_dir = NULL
+  temp_dir = NULL,
+  name = "snapshot"
 ) {
   if (missing(ids) || length(ids) == 0L) {
     stop("'ids' must be provided and non-empty.", call. = FALSE)
   }
+  openalexEcosystemCore::eco_check_name(name)
 
   backend <- .oas_backend(backend)
 
@@ -144,7 +150,8 @@ lookup_by_id <- function(
     if (is.null(output)) {
       return(lookup_one(index_file, NULL))
     }
-    lookup_one(index_file, output)
+    lookup_one(index_file, .oas_query_dir(output, name))
+    .oas_write_query_json(output, name, index_file, ids, columns, add_columns)
     .oas_write_dataset_json(output, index_file)
     return(invisible(output))
   }
@@ -192,7 +199,8 @@ lookup_by_id <- function(
       stop("project_folder must be provided in root_dir mode.", call. = FALSE)
     }
 
-    lookup_one(idx_path, ds_output)
+    lookup_one(idx_path, .oas_query_dir(ds_output, name))
+    .oas_write_query_json(ds_output, name, idx_path, ids, columns, add_columns)
     .oas_write_dataset_json(ds_output, idx_path)
   }
 

@@ -552,10 +552,51 @@
     utils::packageVersion("openalexSnapshot"),
     "snapshot",
     id_format = "<id>",
-    partition_keys = character(),
+    partition_keys = "query",
     derived_from = list(c(
       list(source = "openalex-snapshot"),
       if (!is.null(release)) list(release = release)
     ))
+  )
+}
+
+#' The partition folder of an extract (STANDARD L2)
+#' @noRd
+.oas_query_dir <- function(output, name) {
+  file.path(output, paste0("query=", name))
+}
+
+#' Write `_query.json` of an extract (STANDARD Q1)
+#'
+#' Records what was looked up, so the extract can be repeated: the index, the
+#' snapshot release, the ids, and the projection.
+#' @noRd
+.oas_write_query_json <- function(
+  output,
+  name,
+  index_file,
+  ids,
+  columns,
+  add_columns
+) {
+  dir <- .oas_query_dir(output, name)
+  if (!dir.exists(dir)) {
+    return(invisible(NULL))
+  }
+  meta <- .oas_read_index_meta(index_file)
+  release <- if (!is.null(meta$corpus_dir)) {
+    .oas_snapshot_release(meta$corpus_dir[[1L]])
+  }
+  openalexEcosystemCore::eco_write_query_json(
+    list(
+      source = "openalex-snapshot",
+      release = release,
+      index = normalizePath(index_file, winslash = "/", mustWork = FALSE),
+      ids = I(unique(as.character(ids))),
+      columns = if (!is.null(columns)) I(columns),
+      add_columns = add_columns
+    ),
+    dir,
+    package = "openalexSnapshot"
   )
 }

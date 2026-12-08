@@ -158,7 +158,13 @@ test_that("lookup_by_id(backend = 'r') writes parquet when output is given", {
     verbose = FALSE
   )
   expect_equal(res, out)
-  expect_gt(length(list.files(out, pattern = "\\.parquet$")), 0L)
+  expect_gt(
+    length(list.files(
+      file.path(out, "query=snapshot"),
+      pattern = "\\.parquet$"
+    )),
+    0L
+  )
   expect_equal(nrow(dplyr::collect(arrow::open_dataset(out))), 2L)
 })
 
@@ -505,7 +511,8 @@ test_that("lookup_by_id(output=) writes the same schema it returns", {
     output = out,
     verbose = FALSE
   )
-  written <- arrow::open_dataset(out) |> dplyr::collect()
+  written <- arrow::open_dataset(file.path(out, "query=snapshot")) |>
+    dplyr::collect()
 
   expect_false("file_row_number" %in% names(written))
   expect_setequal(names(written), names(in_mem))
@@ -620,7 +627,10 @@ test_that("lookup_by_id(output=) keeps files that share a basename apart", {
     output = out,
     verbose = FALSE
   )
-  expect_length(list.files(out, pattern = "\\.parquet$"), 2L)
+  expect_length(
+    list.files(file.path(out, "query=snapshot"), pattern = "\\.parquet$"),
+    2L
+  )
   expect_equal(
     nrow(dplyr::collect(arrow::open_dataset(out))),
     length(tiny_ids())

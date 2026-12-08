@@ -113,10 +113,10 @@ test_that("root_dir mode with data_sets = NULL discovers built indexes", {
   expect_equal(list.files(proj), "snapshot_extract_works")
 })
 
-test_that("an existing output directory is refused rather than overwritten", {
+test_that("an existing query= partition is refused rather than overwritten", {
   s <- setup_id_index()
   out <- file.path(s$tmp, "extract")
-  dir.create(out)
+  dir.create(file.path(out, "query=snapshot"), recursive = TRUE)
   expect_error(
     lookup_by_id(
       ids = tiny_ids()[1],
@@ -126,6 +126,47 @@ test_that("an existing output directory is refused rather than overwritten", {
     ),
     "Output directory already exists"
   )
+})
+
+test_that("extracts are written to query=<name>/ with _query.json (L2, Q1)", {
+  s <- setup_id_index()
+  out <- file.path(s$tmp, "extract")
+  lookup_by_id(
+    ids = tiny_ids()[1:2],
+    index_file = s$idx,
+    output = out,
+    verbose = FALSE
+  )
+  lookup_by_id(
+    ids = tiny_ids()[3],
+    index_file = s$idx,
+    output = out,
+    name = "more",
+    verbose = FALSE
+  )
+  expect_setequal(
+    list.files(out),
+    c("_dataset.json", "query=snapshot", "query=more")
+  )
+  q <- jsonlite::read_json(file.path(out, "query=snapshot", "_query.json"))
+  expect_equal(q$source, "openalex-snapshot")
+  expect_length(q$ids, 2L)
+  expect_match(q$writer, "^openalexSnapshot ")
+  ds <- jsonlite::read_json(file.path(out, "_dataset.json"))
+  expect_equal(unlist(ds$partition_keys), "query")
+  d <- dplyr::collect(arrow::open_dataset(out))
+  expect_equal(
+    sort(table(d$query)),
+    sort(c(more = 1L, snapshot = 2L)),
+    ignore_attr = TRUE
+  )
+  expect_error(lookup_by_id(
+    ids = tiny_ids()[1],
+    index_file = s$idx,
+    output = out,
+    name = "a b",
+    verbose = FALSE
+  ))
 })
 
 test_that("ids absent from an existing block give an empty result", {

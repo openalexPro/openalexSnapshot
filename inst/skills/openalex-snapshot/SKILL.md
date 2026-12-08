@@ -53,9 +53,9 @@ works <- lookup_by_id(root_dir = root, ids = c("W2741809807", "W2100837269"),
                       data_sets = "works",
                       columns = c("id", "doi", "title", "publication_year"))
 
-# Into Parquet files: <project_folder>/snapshot_extract_works/
+# Into Parquet files: <project_folder>/snapshot_extract_works/query=<name>/
 lookup_by_id(root_dir = root, ids = ids, data_sets = "works",
-             project_folder = "my_review", workers = 4)
+             project_folder = "my_review", name = "seeds", workers = 4)
 
 lookup_by_doi(c("10.7717/peerj.4375"), root_dir = root, columns = c("id", "title"))
 doi_to_id(c("10.7717/peerj.4375", "https://doi.org/10.1016/j.joi.2017.08.007"),
@@ -102,10 +102,12 @@ sync). Also settable as `OPENALEXSNAPSHOT_CHECK_INDEX_STALENESS`.
 - Set `memory_limit` with `workers`: DuckDB's default is ~80% of RAM *per worker*.
 - After updating the snapshot, rebuild the indexes; a stale index points to rows
   that moved.
-- A works extract written to disk (`snapshot_extract_works/`, or `output =`) gets a
-  `_dataset.json` naming the snapshot release (newest `updated_date=`), but its files
-  are not in `query=` partitions and it has no link table. Extracts of other
-  entities get no `_dataset.json`.
+- A works extract written to disk (`snapshot_extract_works/`, or `output =`) is a
+  corpus: its files are in `query=<name>/` (`name`, default `"snapshot"`) with a
+  `_query.json`, and the folder has a `_dataset.json` naming the snapshot release
+  (newest `updated_date=`). It has no link table. Several names can share one
+  folder; an existing `query=<name>/` is refused. Extracts of other entities get
+  no `_dataset.json`.
 - The snapshot is only as current as its download; recent works may be missing.
 - `backend = "rust"` is gone (errors); the package is pure R.
 

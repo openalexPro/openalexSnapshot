@@ -18,7 +18,8 @@ lookup_by_id(
   columns = NULL,
   add_columns = NULL,
   memory_limit = NULL,
-  temp_dir = NULL
+  temp_dir = NULL,
+  name = "snapshot"
 )
 }
 \arguments{
@@ -33,8 +34,8 @@ most once. If the index holds an id in more than one source file, the
 record from the latest \verb{updated_date=} partition is kept.}
 
 \item{project_folder}{Project output directory. Extracted Parquet files are
-written to \verb{<project_folder>/snapshot_extract_<dataset>/}. Only used when
-\code{root_dir} is provided.}
+written to \verb{<project_folder>/snapshot_extract_<dataset>/query=<name>/}.
+Only used when \code{root_dir} is provided.}
 
 \item{data_sets}{Character vector of dataset names to search (e.g.
 \code{c("works", "authors")}). \code{NULL} searches all indexed datasets under
@@ -52,14 +53,15 @@ is \code{NULL} (sequential).}
 \code{project_folder} are ignored.}
 
 \item{output}{Path to an output directory for writing results as Parquet
-files when using \code{index_file} mode. If \code{NULL} (default), results are
+files (below \verb{query=<name>/}) when using \code{index_file} mode. If \code{NULL} (default), results are
 returned as a data frame. Ignored when \code{root_dir} is used (use
 \code{project_folder} instead). Each source file is written to its own part,
 and a file that fails to read or write is an error, not a warning.
 
 A works extract written to disk is a corpus: it gets a \verb{_dataset.json}
 (STANDARD D1) naming the snapshot release (its newest \verb{updated_date=}) in
-\code{derived_from}. Its files are not partitioned by \verb{query=}.}
+\code{derived_from}, and its files are in the partition \verb{query=<name>/} (L2)
+with a \verb{_query.json} (Q1).}
 
 \item{backend}{Retained only so that existing calls passing
 \code{backend = "rust"} get an explanatory error: the compiled backend was
@@ -84,6 +86,10 @@ leaves DuckDB's own, which is ~80\% of system RAM \emph{per worker}.}
 private per-worker directory under \code{\link[=tempdir]{tempdir()}}. Workers must not share
 one: concurrent DuckDB instances write colliding
 \code{duckdb_temp_storage_*.tmp} files and corrupt each other's spill.}
+
+\item{name}{Name of the extract: the records are written to the partition
+\verb{query=<name>/} of the output folder (STANDARD L2), with a \verb{_query.json}
+recording the lookup (Q1). A valid folder name; default \code{"snapshot"}.}
 }
 \value{
 \itemize{

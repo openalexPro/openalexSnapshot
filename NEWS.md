@@ -1,5 +1,12 @@
 # openalexSnapshot (development version)
 
+* **Breaking:** a works extract written by `lookup_by_id()` (and so by
+  `lookup_by_doi()`, `get_cited()` and `get_citing()` with `output`) is a corpus
+  that follows STANDARD L2 and Q1: its records are in the partition
+  `query=<name>/` of the output folder, with a `_query.json` recording the
+  lookup (snapshot release, index, ids, columns). New argument
+  `lookup_by_id(name = "snapshot")`. Several extracts with different names can
+  share one output folder; an existing `query=<name>/` is still refused.
 * A works extract written by `lookup_by_id()` (and so `get_cited()`/`get_citing()`
   with `return = "records"` and `output`) carries a `_dataset.json` (STANDARD D1, T2),
   recording the snapshot release (its newest `updated_date=` partition) in
