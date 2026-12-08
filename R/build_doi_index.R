@@ -61,56 +61,71 @@
 #'
 #' @seealso [doi_to_id()], [lookup_by_doi()], [build_corpus_index()]
 #' @export
-build_doi_index <- function(root_dir = NULL,
-                            data_sets = "works",
-                            workers = NULL,
-                            memory_limit = NULL,
-                            temp_dir = NULL,
-                            batch_bytes = 8e9,
-                            compression = "zstd",
-                            overwrite = FALSE,
-                            verbose = TRUE,
-                            corpus = NULL) {
+build_doi_index <- function(
+  root_dir = NULL,
+  data_sets = "works",
+  workers = NULL,
+  memory_limit = NULL,
+  temp_dir = NULL,
+  batch_bytes = 8e9,
+  compression = "zstd",
+  overwrite = FALSE,
+  verbose = TRUE,
+  corpus = NULL
+) {
   build_one <- function(dir) {
     .oas_build_one_doi_index(
-      corpus_dir = dir, workers = workers, memory_limit = memory_limit,
-      temp_dir = temp_dir, batch_bytes = batch_bytes,
-      compression = compression, overwrite = overwrite, verbose = verbose
+      corpus_dir = dir,
+      workers = workers,
+      memory_limit = memory_limit,
+      temp_dir = temp_dir,
+      batch_bytes = batch_bytes,
+      compression = compression,
+      overwrite = overwrite,
+      verbose = verbose
     )
   }
 
-  if (!is.null(corpus)) return(invisible(build_one(corpus)))
+  if (!is.null(corpus)) {
+    return(invisible(build_one(corpus)))
+  }
   if (is.null(root_dir)) {
     stop("Provide either `root_dir` or `corpus`.", call. = FALSE)
   }
 
   parquet_root <- .oas_parquet_root(root_dir)
-  for (ds in data_sets) build_one(file.path(parquet_root, ds))
+  for (ds in data_sets) {
+    build_one(file.path(parquet_root, ds))
+  }
   invisible(root_dir)
 }
 
 #' @noRd
-.oas_build_one_doi_index <- function(corpus_dir,
-                                     workers = NULL,
-                                     memory_limit = NULL,
-                                     temp_dir = NULL,
-                                     batch_bytes = 8e9,
-                                     compression = "zstd",
-                                     overwrite = FALSE,
-                                     verbose = TRUE) {
+.oas_build_one_doi_index <- function(
+  corpus_dir,
+  workers = NULL,
+  memory_limit = NULL,
+  temp_dir = NULL,
+  batch_bytes = 8e9,
+  compression = "zstd",
+  overwrite = FALSE,
+  verbose = TRUE
+) {
   if (!dir.exists(corpus_dir)) {
     stop("corpus does not exist: ", corpus_dir, call. = FALSE)
   }
-  corpus_dir  <- normalizePath(corpus_dir)
-  parent_dir  <- dirname(corpus_dir)
+  corpus_dir <- normalizePath(corpus_dir)
+  parent_dir <- dirname(corpus_dir)
   corpus_name <- basename(corpus_dir)
-  index_file  <- file.path(parent_dir, paste0(corpus_name, "_doi_idx.parquet"))
+  index_file <- file.path(parent_dir, paste0(corpus_name, "_doi_idx.parquet"))
 
   if (file.exists(index_file)) {
     if (!isTRUE(overwrite)) {
-      message("index_file exists - creation skipped",
-              " - delete manually or use overwrite = TRUE to re-create: ",
-              index_file)
+      message(
+        "index_file exists - creation skipped",
+        " - delete manually or use overwrite = TRUE to re-create: ",
+        index_file
+      )
       return(invisible(index_file))
     }
     unlink(index_file)
@@ -120,15 +135,28 @@ build_doi_index <- function(root_dir = NULL,
 
   # Fail early and clearly on a dataset with no doi column.
   probe <- eco_con()
-  has_doi <- tryCatch({
-    cols <- DBI::dbGetQuery(probe, paste0(
-      "SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet(",
-      eco_sql_str(.oas_fwd(files[1L])), ") LIMIT 0)"))$column_name
-    "doi" %in% cols
-  }, finally = DBI::dbDisconnect(probe, shutdown = TRUE))
+  has_doi <- tryCatch(
+    {
+      cols <- DBI::dbGetQuery(
+        probe,
+        paste0(
+          "SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet(",
+          eco_sql_str(.oas_fwd(files[1L])),
+          ") LIMIT 0)"
+        )
+      )$column_name
+      "doi" %in% cols
+    },
+    finally = DBI::dbDisconnect(probe, shutdown = TRUE)
+  )
   if (!has_doi) {
-    stop("Dataset '", corpus_name, "' has no `doi` column; ",
-         "only works can be DOI-indexed.", call. = FALSE)
+    stop(
+      "Dataset '",
+      corpus_name,
+      "' has no `doi` column; ",
+      "only works can be DOI-indexed.",
+      call. = FALSE
+    )
   }
 
   if (is.null(temp_dir)) {
@@ -141,8 +169,13 @@ build_doi_index <- function(root_dir = NULL,
   if (isTRUE(verbose)) {
     message("Building DOI index from: ", corpus_dir)
     message("    Writing to: ", index_file)
-    message("Stage 1: ", length(files), " files in ", length(batches),
-            " batches ...")
+    message(
+      "Stage 1: ",
+      length(files),
+      " files in ",
+      length(batches),
+      " batches ..."
+    )
   }
 
   # One DuckDB thread per worker when running in parallel -- the processes
@@ -160,74 +193,106 @@ build_doi_index <- function(root_dir = NULL,
   progressr::with_progress(
     {
       p <- progressr::progressor(along = batches)
-      future.apply::future_lapply(seq_along(batches), function(i) {
-        out_file <- file.path(temp_dir, sprintf("doi_%05d.parquet", i))
-        if (file.exists(out_file)) {          # resume
-          p()
-          return(invisible(NULL))
-        }
-        # Private spill directory per worker: concurrent DuckDB instances
-        # sharing one temp_directory corrupt each other's spill files.
-        wcon <- eco_con(memory_limit = memory_limit,
-                         temp_dir = file.path(temp_dir, "duckdb", sprintf("doi_%05d", i)),
-                         threads = wthreads)
-        on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
+      future.apply::future_lapply(
+        seq_along(batches),
+        function(i) {
+          out_file <- file.path(temp_dir, sprintf("doi_%05d.parquet", i))
+          if (file.exists(out_file)) {
+            # resume
+            p()
+            return(invisible(NULL))
+          }
+          # Private spill directory per worker: concurrent DuckDB instances
+          # sharing one temp_directory corrupt each other's spill files.
+          wcon <- eco_con(
+            memory_limit = memory_limit,
+            temp_dir = file.path(temp_dir, "duckdb", sprintf("doi_%05d", i)),
+            threads = wthreads
+          )
+          on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
 
-        # This normalisation must agree exactly with eco_normalize_doi();
-        # test-build_doi_index.R asserts the round trip.
-        q <- paste0(
-          "COPY (SELECT ",
-          "  lower(regexp_replace(w.doi, '^https?://(dx\\.)?doi\\.org/', '')) AS doi, ",
-          "  w.id AS id, ",
-          "  CAST(FLOOR(CAST(regexp_extract(w.id, '(\\d+)$', 1) AS BIGINT) / 10000)",
-          "       AS INTEGER) AS id_block, ",
-          "  replace(replace(w.filename, ", eco_sql_str(root_prefix), ", ''),",
-          "          '\\', '/') AS parquet_file, ",
-          "  w.file_row_number AS file_row_number ",
-          "FROM read_parquet(", eco_sql_list(batches[[i]], paths = TRUE),
-          ", filename = true, file_row_number = true, hive_partitioning = false) AS w ",
-          "WHERE w.doi IS NOT NULL AND w.doi <> ''",
-          ") TO ", eco_sql_str(.oas_fwd(out_file)),
-          " (FORMAT PARQUET, COMPRESSION ", toupper(compression), ")"
-        )
-        DBI::dbExecute(wcon, q)
-        p()
-        invisible(NULL)
-      }, future.seed = TRUE)
+          # This normalisation must agree exactly with eco_normalize_doi();
+          # test-build_doi_index.R asserts the round trip.
+          q <- paste0(
+            "COPY (SELECT ",
+            "  lower(regexp_replace(w.doi, '^https?://(dx\\.)?doi\\.org/', '')) AS doi, ",
+            "  w.id AS id, ",
+            "  CAST(FLOOR(CAST(regexp_extract(w.id, '(\\d+)$', 1) AS BIGINT) / 10000)",
+            "       AS INTEGER) AS id_block, ",
+            "  replace(replace(w.filename, ",
+            eco_sql_str(root_prefix),
+            ", ''),",
+            "          '\\', '/') AS parquet_file, ",
+            "  w.file_row_number AS file_row_number ",
+            "FROM read_parquet(",
+            eco_sql_list(batches[[i]], paths = TRUE),
+            ", filename = true, file_row_number = true, hive_partitioning = false) AS w ",
+            "WHERE w.doi IS NOT NULL AND w.doi <> ''",
+            ") TO ",
+            eco_sql_str(.oas_fwd(out_file)),
+            " (FORMAT PARQUET, COMPRESSION ",
+            toupper(compression),
+            ")"
+          )
+          DBI::dbExecute(wcon, q)
+          p()
+          invisible(NULL)
+        },
+        future.seed = TRUE
+      )
     },
     handlers = progressr::handler_cli()
   )
 
   if (isTRUE(verbose)) {
     message("    Stage 1 complete.")
-    message("Stage 2: sorting by doi into ", index_file,
-            " (this spills to ", temp_dir, ")")
+    message(
+      "Stage 2: sorting by doi into ",
+      index_file,
+      " (this spills to ",
+      temp_dir,
+      ")"
+    )
   }
 
   # preserve_insertion_order = TRUE so the ORDER BY survives into the file;
   # without it the row-group min/max on doi are useless and every lookup
   # degrades to a full scan.
-  con <- eco_con(memory_limit = memory_limit, temp_dir = temp_dir,
-                  threads = workers, preserve_order = TRUE)
+  con <- eco_con(
+    memory_limit = memory_limit,
+    temp_dir = temp_dir,
+    threads = workers,
+    preserve_order = TRUE
+  )
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
 
-  DBI::dbExecute(con, paste0(
-    "COPY (SELECT doi, id, id_block, parquet_file, file_row_number ",
-    "FROM read_parquet(",
-    eco_sql_str(paste0(.oas_fwd(temp_dir), "/doi_*.parquet")),
-    ") ORDER BY doi) TO ", eco_sql_str(.oas_fwd(index_file)),
-    " (FORMAT PARQUET, COMPRESSION ", toupper(compression),
-    ", ROW_GROUP_SIZE 200000)"
-  ))
+  DBI::dbExecute(
+    con,
+    paste0(
+      "COPY (SELECT doi, id, id_block, parquet_file, file_row_number ",
+      "FROM read_parquet(",
+      eco_sql_str(paste0(.oas_fwd(temp_dir), "/doi_*.parquet")),
+      ") ORDER BY doi) TO ",
+      eco_sql_str(.oas_fwd(index_file)),
+      " (FORMAT PARQUET, COMPRESSION ",
+      toupper(compression),
+      ", ROW_GROUP_SIZE 200000)"
+    )
+  )
 
   unlink(temp_dir, recursive = TRUE)
 
   if (isTRUE(verbose)) {
-    message("Done! Index size: ",
-            round(file.info(index_file)$size / 1024^3, 3), " GB")
-    message("Total time: ",
-            round(difftime(Sys.time(), total_start, units = "mins"), 2),
-            " minutes")
+    message(
+      "Done! Index size: ",
+      round(file.info(index_file)$size / 1024^3, 3),
+      " GB"
+    )
+    message(
+      "Total time: ",
+      round(difftime(Sys.time(), total_start, units = "mins"), 2),
+      " minutes"
+    )
   }
   invisible(index_file)
 }

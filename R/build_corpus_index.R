@@ -83,30 +83,30 @@
 #'
 #' @export
 build_corpus_index <- function(
-  root_dir     = NULL,
-  data_sets    = NULL,
-  workers      = NULL,
+  root_dir = NULL,
+  data_sets = NULL,
+  workers = NULL,
   memory_limit = NULL,
-  temp_dir     = NULL,
-  batch_bytes  = 1e9,
-  block_size   = NULL,
-  overwrite    = FALSE,
-  verbose      = TRUE,
-  corpus       = NULL,
-  backend      = c("auto", "r", "rust")
+  temp_dir = NULL,
+  batch_bytes = 1e9,
+  block_size = NULL,
+  overwrite = FALSE,
+  verbose = TRUE,
+  corpus = NULL,
+  backend = c("auto", "r", "rust")
 ) {
-  backend          <- .oas_backend(backend)
+  backend <- .oas_backend(backend)
 
   build_one <- function(dir) {
     .oas_build_one_index(
-      corpus_dir   = dir,
-      workers      = workers,
+      corpus_dir = dir,
+      workers = workers,
       memory_limit = memory_limit,
-      temp_dir     = temp_dir,
-      batch_bytes  = batch_bytes,
-      block_size   = block_size,
-      overwrite    = isTRUE(overwrite),
-      verbose      = isTRUE(verbose)
+      temp_dir = temp_dir,
+      batch_bytes = batch_bytes,
+      block_size = block_size,
+      overwrite = isTRUE(overwrite),
+      verbose = isTRUE(verbose)
     )
   }
 

@@ -4,10 +4,13 @@ test_that("eco_con() applies memory_limit and threads", {
   con <- eco_con(memory_limit = "1GiB", threads = 1L)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
 
-  got <- DBI::dbGetQuery(con, paste(
-    "SELECT current_setting('memory_limit') AS m,",
-    "current_setting('threads') AS t"
-  ))
+  got <- DBI::dbGetQuery(
+    con,
+    paste(
+      "SELECT current_setting('memory_limit') AS m,",
+      "current_setting('threads') AS t"
+    )
+  )
   expect_equal(got$m, "1.0 GiB")
   expect_equal(as.integer(got$t), 1L)
 })
@@ -80,12 +83,15 @@ test_that(".oas_refs_expr() rejects an unsupported referenced_works type", {
   tmp <- withr::local_tempdir()
   f <- file.path(tmp, "part_0000.parquet")
   arrow::write_parquet(
-    data.frame(id = "https://openalex.org/W1", referenced_works = 1L), f
+    data.frame(id = "https://openalex.org/W1", referenced_works = 1L),
+    f
   )
   con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
-  expect_error(.oas_refs_expr(con, f),
-               "Unsupported referenced_works column type: INTEGER")
+  expect_error(
+    .oas_refs_expr(con, f),
+    "Unsupported referenced_works column type: INTEGER"
+  )
 })
 
 test_that(".oas_refs_expr() refuses a corpus with mixed encodings", {
@@ -95,8 +101,10 @@ test_that(".oas_refs_expr() refuses a corpus with mixed encodings", {
   json_f <- file.path(tmp, "a.parquet")
   list_f <- file.path(tmp, "b.parquet")
   arrow::write_parquet(
-    data.frame(id = "https://openalex.org/W1",
-               referenced_works = '["https://openalex.org/W2"]'),
+    data.frame(
+      id = "https://openalex.org/W1",
+      referenced_works = '["https://openalex.org/W2"]'
+    ),
     json_f
   )
   native <- data.frame(id = "https://openalex.org/W3")
@@ -105,8 +113,10 @@ test_that(".oas_refs_expr() refuses a corpus with mixed encodings", {
 
   con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
-  expect_error(.oas_refs_expr(con, c(json_f, list_f)),
-               "encoded inconsistently .*json_varchar and native_list")
+  expect_error(
+    .oas_refs_expr(con, c(json_f, list_f)),
+    "encoded inconsistently .*json_varchar and native_list"
+  )
 })
 
 test_that(".oas_read_index_meta() returns NULL when there is no sidecar", {

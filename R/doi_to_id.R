@@ -31,11 +31,13 @@
 #'
 #' @seealso [build_doi_index()], [lookup_by_doi()]
 #' @export
-doi_to_id <- function(doi,
-                      root_dir = NULL,
-                      index_file = NULL,
-                      data_set = "works",
-                      verbose = TRUE) {
+doi_to_id <- function(
+  doi,
+  root_dir = NULL,
+  index_file = NULL,
+  data_set = "works",
+  verbose = TRUE
+) {
   if (missing(doi) || length(doi) == 0L) {
     stop("`doi` must be provided and non-empty.", call. = FALSE)
   }
@@ -43,26 +45,42 @@ doi_to_id <- function(doi,
     if (is.null(root_dir)) {
       stop("Provide either `root_dir` or `index_file`.", call. = FALSE)
     }
-    index_file <- file.path(.oas_parquet_root(root_dir),
-                            paste0(data_set, "_doi_idx.parquet"))
+    index_file <- file.path(
+      .oas_parquet_root(root_dir),
+      paste0(data_set, "_doi_idx.parquet")
+    )
   }
-  .oas_require_index(index_file, "doi", "build_doi_index",
-                     hint_val = if (!is.null(root_dir)) root_dir else NULL)
+  .oas_require_index(
+    index_file,
+    "doi",
+    "build_doi_index",
+    hint_val = if (!is.null(root_dir)) root_dir else NULL
+  )
 
   key <- eco_normalize_doi(doi)
-  if (isTRUE(verbose)) message("Resolving ", length(unique(key)), " DOI(s) ...")
+  if (isTRUE(verbose)) {
+    message("Resolving ", length(unique(key)), " DOI(s) ...")
+  }
 
   con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
 
-  hits <- DBI::dbGetQuery(con, paste0(
-    "SELECT doi, any_value(id) AS id FROM read_parquet(",
-    eco_sql_str(.oas_fwd(index_file)), ") WHERE doi IN (",
-    paste(eco_sql_str(unique(key)), collapse = ", "), ") GROUP BY doi"
-  ))
+  hits <- DBI::dbGetQuery(
+    con,
+    paste0(
+      "SELECT doi, any_value(id) AS id FROM read_parquet(",
+      eco_sql_str(.oas_fwd(index_file)),
+      ") WHERE doi IN (",
+      paste(eco_sql_str(unique(key)), collapse = ", "),
+      ") GROUP BY doi"
+    )
+  )
 
-  out <- data.frame(doi_input = as.character(doi), doi = key,
-                    stringsAsFactors = FALSE)
+  out <- data.frame(
+    doi_input = as.character(doi),
+    doi = key,
+    stringsAsFactors = FALSE
+  )
   out$id <- eco_oa_id(hits$id[match(out$doi, hits$doi)])
   out
 }
@@ -78,28 +96,44 @@ doi_to_id <- function(doi,
 #' @return Whatever [lookup_by_id()] returns.
 #' @seealso [doi_to_id()], [lookup_by_id()]
 #' @export
-lookup_by_doi <- function(doi,
-                          root_dir = NULL,
-                          index_file = NULL,
-                          id_index = NULL,
-                          data_set = "works",
-                          verbose = TRUE,
-                          ...) {
-  res <- doi_to_id(doi, root_dir = root_dir, index_file = index_file,
-                   data_set = data_set, verbose = verbose)
+lookup_by_doi <- function(
+  doi,
+  root_dir = NULL,
+  index_file = NULL,
+  id_index = NULL,
+  data_set = "works",
+  verbose = TRUE,
+  ...
+) {
+  res <- doi_to_id(
+    doi,
+    root_dir = root_dir,
+    index_file = index_file,
+    data_set = data_set,
+    verbose = verbose
+  )
   unresolved <- res$doi_input[is.na(res$id)]
   if (length(unresolved)) {
     warning(.oas_unresolved_msg(unresolved), call. = FALSE)
   }
   ids <- stats::na.omit(res$id)
-  if (length(ids) == 0L) return(data.frame())
+  if (length(ids) == 0L) {
+    return(data.frame())
+  }
 
   if (is.null(id_index)) {
-    id_index <- file.path(.oas_parquet_root(root_dir),
-                          paste0(data_set, "_id_idx"))
+    id_index <- file.path(
+      .oas_parquet_root(root_dir),
+      paste0(data_set, "_id_idx")
+    )
   }
-  lookup_by_id(ids = ids, index_file = id_index, backend = "r",
-               verbose = verbose, ...)
+  lookup_by_id(
+    ids = ids,
+    index_file = id_index,
+    backend = "r",
+    verbose = verbose,
+    ...
+  )
 }
 
 #' Format an "unresolved DOIs" warning
@@ -110,7 +144,8 @@ lookup_by_doi <- function(doi,
   n <- length(x)
   shown <- utils::head(x, 5L)
   paste0(
-    n, " DOI(s) could not be resolved against the DOI index: ",
+    n,
+    " DOI(s) could not be resolved against the DOI index: ",
     paste(shown, collapse = ", "),
     if (n > 5L) paste0(", and ", n - 5L, " more") else ""
   )

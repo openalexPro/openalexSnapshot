@@ -101,20 +101,20 @@
 #'
 #' @export
 lookup_by_id <- function(
-  root_dir    = NULL,
+  root_dir = NULL,
   ids,
   project_folder = NULL,
-  data_sets   = NULL,
-  workers     = NULL,
-  progress    = TRUE,
-  verbose     = TRUE,
-  index_file  = NULL,
-  output      = NULL,
-  backend     = c("auto", "r", "rust"),
-  columns     = NULL,
+  data_sets = NULL,
+  workers = NULL,
+  progress = TRUE,
+  verbose = TRUE,
+  index_file = NULL,
+  output = NULL,
+  backend = c("auto", "r", "rust"),
+  columns = NULL,
   add_columns = NULL,
   memory_limit = NULL,
-  temp_dir    = NULL
+  temp_dir = NULL
 ) {
   if (missing(ids) || length(ids) == 0L) {
     stop("'ids' must be provided and non-empty.", call. = FALSE)
@@ -124,10 +124,14 @@ lookup_by_id <- function(
 
   lookup_one <- function(idx, out) {
     .oas_lookup_one_index(
-      index_file = idx, ids = as.character(ids),
-      columns = columns, add_columns = add_columns,
-      workers = workers, output = out,
-      memory_limit = memory_limit, temp_dir = temp_dir,
+      index_file = idx,
+      ids = as.character(ids),
+      columns = columns,
+      add_columns = add_columns,
+      workers = workers,
+      output = out,
+      memory_limit = memory_limit,
+      temp_dir = temp_dir,
       verbose = isTRUE(verbose)
     )
   }
@@ -137,7 +141,9 @@ lookup_by_id <- function(
     # The R implementation returns a data frame directly. The compiled backend
     # could only write to disk, so this used to detour through a temp
     # directory and read the parquet back; that is gone with it.
-    if (is.null(output)) return(lookup_one(index_file, NULL))
+    if (is.null(output)) {
+      return(lookup_one(index_file, NULL))
+    }
     lookup_one(index_file, output)
     .oas_write_dataset_json(output, index_file)
     return(invisible(output))
@@ -154,13 +160,14 @@ lookup_by_id <- function(
   parquet_root <- .oas_parquet_root(root_dir)
 
   if (is.null(data_sets)) {
-    idx_dirs  <- list.dirs(parquet_root, full.names = FALSE, recursive = FALSE)
+    idx_dirs <- list.dirs(parquet_root, full.names = FALSE, recursive = FALSE)
     data_sets <- sub("_id_idx$", "", grep("_id_idx$", idx_dirs, value = TRUE))
   }
 
   if (length(data_sets) == 0L) {
     stop(
-      "No index files found under ", parquet_root,
+      "No index files found under ",
+      parquet_root,
       ". Run build_corpus_index() first.",
       call. = FALSE
     )
@@ -173,7 +180,9 @@ lookup_by_id <- function(
   for (ds in data_sets) {
     idx_path <- file.path(parquet_root, paste0(ds, "_id_idx"))
     if (!file.exists(idx_path)) {
-      if (isTRUE(verbose)) message("No index for dataset '", ds, "', skipping.")
+      if (isTRUE(verbose)) {
+        message("No index for dataset '", ds, "', skipping.")
+      }
       next
     }
 

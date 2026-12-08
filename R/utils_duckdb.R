@@ -54,13 +54,22 @@
     sprintf("regexp_replace(%s, %s)", q, pat),
     ifelse(
       grepl("VARCHAR|JSON", ty),
-      sprintf("CAST(CAST(regexp_replace(CAST(to_json(%s) AS VARCHAR), %s) AS JSON) AS %s)",
-              q, pat, ty),
+      sprintf(
+        "CAST(CAST(regexp_replace(CAST(to_json(%s) AS VARCHAR), %s) AS JSON) AS %s)",
+        q,
+        pat,
+        ty
+      ),
       q
     )
   )
-  paste0("SELECT ", paste(expr, "AS", q, collapse = ", "),
-         " FROM (", query, ")")
+  paste0(
+    "SELECT ",
+    paste(expr, "AS", q, collapse = ", "),
+    " FROM (",
+    query,
+    ")"
+  )
 }
 
 # -- DOIs -------------------------------------------------------------------
@@ -90,10 +99,16 @@
 #' @return Path to the parquet root.
 #' @noRd
 .oas_parquet_root <- function(path, must_exist = FALSE) {
-  if (is.null(path)) stop("A snapshot path is required.", call. = FALSE)
+  if (is.null(path)) {
+    stop("A snapshot path is required.", call. = FALSE)
+  }
   nested <- file.path(path, "parquet")
-  if (dir.exists(nested)) return(normalizePath(nested))
-  if (dir.exists(path)) return(normalizePath(path))
+  if (dir.exists(nested)) {
+    return(normalizePath(nested))
+  }
+  if (dir.exists(path)) {
+    return(normalizePath(path))
+  }
   if (isTRUE(must_exist)) {
     stop("Snapshot path does not exist: ", path, call. = FALSE)
   }
@@ -103,8 +118,12 @@
 #' List the parquet files of a corpus directory
 #' @noRd
 .oas_corpus_files <- function(corpus_dir) {
-  f <- list.files(corpus_dir, pattern = "\\.parquet$",
-                  recursive = TRUE, full.names = TRUE)
+  f <- list.files(
+    corpus_dir,
+    pattern = "\\.parquet$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
   if (length(f) == 0L) {
     stop("No parquet files found under: ", corpus_dir, call. = FALSE)
   }
@@ -136,7 +155,9 @@
     cur <- c(cur, files[i])
     cur_bytes <- cur_bytes + sizes[i]
   }
-  if (length(cur) > 0L) batches[[length(batches) + 1L]] <- cur
+  if (length(cur) > 0L) {
+    batches[[length(batches) + 1L]] <- cur
+  }
   batches
 }
 
@@ -163,12 +184,19 @@
   probe <- unique(c(utils::head(files, 3L), utils::tail(files, 3L)))
   con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
-  r <- DBI::dbGetQuery(con, paste0(
-    "SELECT min(n) AS lo, max(n) AS hi FROM (SELECT TRY_CAST(",
-    "regexp_extract(id, '([0-9]+)$', 1) AS UBIGINT) AS n FROM read_parquet(",
-    eco_sql_list(probe, paths = TRUE), ", hive_partitioning = false)) WHERE n IS NOT NULL"))
+  r <- DBI::dbGetQuery(
+    con,
+    paste0(
+      "SELECT min(n) AS lo, max(n) AS hi FROM (SELECT TRY_CAST(",
+      "regexp_extract(id, '([0-9]+)$', 1) AS UBIGINT) AS n FROM read_parquet(",
+      eco_sql_list(probe, paths = TRUE),
+      ", hive_partitioning = false)) WHERE n IS NOT NULL"
+    )
+  )
   span <- as.numeric(r$hi[[1L]]) - as.numeric(r$lo[[1L]])
-  if (!is.finite(span) || span <= 0) return(1e7)
+  if (!is.finite(span) || span <= 0) {
+    return(1e7)
+  }
   max(1e4, signif(span / target, 2))
 }
 
@@ -180,13 +208,24 @@
 #' Callers must treat `NA` as "unknown" and not block on it.
 #' @noRd
 .oas_free_bytes <- function(path) {
-  while (!dir.exists(path) && dirname(path) != path) path <- dirname(path)
+  while (!dir.exists(path) && dirname(path) != path) {
+    path <- dirname(path)
+  }
   out <- tryCatch(
-    suppressWarnings(system2("df", c("-Pk", shQuote(path)), stdout = TRUE, stderr = FALSE)),
+    suppressWarnings(system2(
+      "df",
+      c("-Pk", shQuote(path)),
+      stdout = TRUE,
+      stderr = FALSE
+    )),
     error = function(e) NULL
   )
-  if (length(out) < 2L) return(NA_real_)
-  f <- suppressWarnings(as.numeric(strsplit(trimws(out[[2L]]), "\\s+")[[1L]][4L]))
+  if (length(out) < 2L) {
+    return(NA_real_)
+  }
+  f <- suppressWarnings(as.numeric(strsplit(trimws(out[[2L]]), "\\s+")[[1L]][
+    4L
+  ]))
   if (is.na(f)) NA_real_ else f * 1024
 }
 
@@ -202,8 +241,15 @@
 #' @param suffix Index suffix, e.g. `"_id_idx"`.
 #' @noRd
 .oas_default_temp_dir <- function(corpus_dir, suffix) {
-  file.path(tempdir(), paste0(basename(corpus_dir), suffix, "_tmp_",
-                              substr(rlang::hash(corpus_dir), 1L, 12L)))
+  file.path(
+    tempdir(),
+    paste0(
+      basename(corpus_dir),
+      suffix,
+      "_tmp_",
+      substr(rlang::hash(corpus_dir), 1L, 12L)
+    )
+  )
 }
 
 #' Refuse to start a build that cannot fit
@@ -218,20 +264,39 @@
 #' @noRd
 .oas_check_space <- function(temp_dir, need_bytes, what = "index") {
   free <- .oas_free_bytes(temp_dir)
-  if (is.na(free)) return(invisible(NULL))          # unknown: do not block
+  if (is.na(free)) {
+    return(invisible(NULL))
+  } # unknown: do not block
   gb <- function(x) round(x / 1024^3, 1)
   if (free < need_bytes) {
-    stop(sprintf(
-      paste0("Not enough space for the %s under %s: %.1f GB free, ",
-             "an estimated %.1f GB needed.\n",
-             "Pass temp_dir = to a disk with more room. Prefer a fast local ",
-             "disk that is NOT the one holding the corpus -- spill competing ",
-             "with corpus reads is itself a large slowdown."),
-      what, temp_dir, gb(free), gb(need_bytes)), call. = FALSE)
+    stop(
+      sprintf(
+        paste0(
+          "Not enough space for the %s under %s: %.1f GB free, ",
+          "an estimated %.1f GB needed.\n",
+          "Pass temp_dir = to a disk with more room. Prefer a fast local ",
+          "disk that is NOT the one holding the corpus -- spill competing ",
+          "with corpus reads is itself a large slowdown."
+        ),
+        what,
+        temp_dir,
+        gb(free),
+        gb(need_bytes)
+      ),
+      call. = FALSE
+    )
   }
   if (free < need_bytes * 1.5) {
-    warning(sprintf("Only %.1f GB free under %s for the %s (estimated need %.1f GB).",
-                    gb(free), temp_dir, what, gb(need_bytes)), call. = FALSE)
+    warning(
+      sprintf(
+        "Only %.1f GB free under %s for the %s (estimated need %.1f GB).",
+        gb(free),
+        temp_dir,
+        what,
+        gb(need_bytes)
+      ),
+      call. = FALSE
+    )
   }
   invisible(NULL)
 }
@@ -283,7 +348,8 @@
     stop(
       "This corpus stores `referenced_works` as JSON text, which needs ",
       "DuckDB's `json` extension. It could not be loaded:\n  ",
-      sub("\n.*", "", status), "\n\n",
+      sub("\n.*", "", status),
+      "\n\n",
       "Install it once on this machine, in any R session with network ",
       "access:\n",
       "  con <- DBI::dbConnect(duckdb::duckdb())\n",
@@ -298,19 +364,27 @@
 
 .oas_refs_expr <- function(con, files, alias = "w") {
   probe <- unique(c(files[1L], files[length(files)]))
-  encs <- vapply(probe, function(f) {
-    ty <- DBI::dbGetQuery(con, paste0(
-      "SELECT column_type FROM (DESCRIBE SELECT referenced_works FROM read_parquet(",
-      eco_sql_str(.oas_fwd(f)), ") LIMIT 0)"
-    ))$column_type[[1L]]
-    if (grepl("\\[\\]$", ty)) {
-      "native_list"
-    } else if (toupper(ty) %in% c("VARCHAR", "JSON")) {
-      "json_varchar"
-    } else {
-      stop("Unsupported referenced_works column type: ", ty, call. = FALSE)
-    }
-  }, character(1))
+  encs <- vapply(
+    probe,
+    function(f) {
+      ty <- DBI::dbGetQuery(
+        con,
+        paste0(
+          "SELECT column_type FROM (DESCRIBE SELECT referenced_works FROM read_parquet(",
+          eco_sql_str(.oas_fwd(f)),
+          ") LIMIT 0)"
+        )
+      )$column_type[[1L]]
+      if (grepl("\\[\\]$", ty)) {
+        "native_list"
+      } else if (toupper(ty) %in% c("VARCHAR", "JSON")) {
+        "json_varchar"
+      } else {
+        stop("Unsupported referenced_works column type: ", ty, call. = FALSE)
+      }
+    },
+    character(1)
+  )
 
   if (length(unique(encs)) > 1L) {
     stop(
@@ -338,7 +412,10 @@
 #' Written *last* by a builder: its presence is what marks the index complete.
 #' @noRd
 .oas_write_index_meta <- function(path, meta) {
-  arrow::write_parquet(as.data.frame(meta), file.path(path, "_index_meta.parquet"))
+  arrow::write_parquet(
+    as.data.frame(meta),
+    file.path(path, "_index_meta.parquet")
+  )
   invisible(file.path(path, "_index_meta.parquet"))
 }
 
@@ -351,7 +428,9 @@
 #' @noRd
 .oas_read_index_meta <- function(path) {
   f <- file.path(path, "_index_meta.parquet")
-  if (!file.exists(f)) return(NULL)
+  if (!file.exists(f)) {
+    return(NULL)
+  }
   as.data.frame(arrow::read_parquet(f, mmap = FALSE))
 }
 
@@ -360,34 +439,57 @@
 #' Distinguishes "absent" from "present but incomplete" - the latter means an
 #' interrupted build, and the message says so.
 #' @noRd
-.oas_require_index <- function(path, kind, builder, hint_arg = "root_dir", hint_val = NULL) {
-  cls <- c(paste0("openalexSnapshot_missing_", kind, "_index"),
-           "openalexSnapshot_missing_index")
-  call_hint <- sprintf("%s(%s = \"%s\")", builder, hint_arg,
-                       if (is.null(hint_val)) "<snapshot>" else hint_val)
+.oas_require_index <- function(
+  path,
+  kind,
+  builder,
+  hint_arg = "root_dir",
+  hint_val = NULL
+) {
+  cls <- c(
+    paste0("openalexSnapshot_missing_", kind, "_index"),
+    "openalexSnapshot_missing_index"
+  )
+  call_hint <- sprintf(
+    "%s(%s = \"%s\")",
+    builder,
+    hint_arg,
+    if (is.null(hint_val)) "<snapshot>" else hint_val
+  )
 
   if (kind %in% c("citation", "id")) {
     if (!dir.exists(path)) {
       rlang::abort(
-        c(x = sprintf("No %s index at %s.", kind, path),
-          i = sprintf("Build it with %s.", call_hint)),
-        class = cls, index_path = path, builder = builder
+        c(
+          x = sprintf("No %s index at %s.", kind, path),
+          i = sprintf("Build it with %s.", call_hint)
+        ),
+        class = cls,
+        index_path = path,
+        builder = builder
       )
     }
     if (!file.exists(file.path(path, "_index_meta.parquet"))) {
       rlang::abort(
-        c(x = sprintf("The %s index at %s appears incomplete.", kind, path),
+        c(
+          x = sprintf("The %s index at %s appears incomplete.", kind, path),
           i = "_index_meta.parquet is missing, which means an interrupted build.",
-          i = sprintf("Re-run %s with overwrite = TRUE.", builder)),
+          i = sprintf("Re-run %s with overwrite = TRUE.", builder)
+        ),
         class = c("openalexSnapshot_incomplete_index", cls),
-        index_path = path, builder = builder
+        index_path = path,
+        builder = builder
       )
     }
   } else if (!file.exists(path)) {
     rlang::abort(
-      c(x = sprintf("No %s index at %s.", kind, path),
-        i = sprintf("Build it with %s.", call_hint)),
-      class = cls, index_path = path, builder = builder
+      c(
+        x = sprintf("No %s index at %s.", kind, path),
+        i = sprintf("Build it with %s.", call_hint)
+      ),
+      class = cls,
+      index_path = path,
+      builder = builder
     )
   }
   invisible(path)
@@ -435,14 +537,25 @@
 #' Only works extracts are corpora; extracts of other entities get none.
 #' @noRd
 .oas_write_dataset_json <- function(output, index_file) {
-  if (!dir.exists(output) || sub("_id_idx$", "", basename(index_file)) != "works") {
+  if (
+    !dir.exists(output) || sub("_id_idx$", "", basename(index_file)) != "works"
+  ) {
     return(invisible(NULL))
   }
   meta <- .oas_read_index_meta(index_file)
-  release <- if (!is.null(meta$corpus_dir)) .oas_snapshot_release(meta$corpus_dir[[1L]])
+  release <- if (!is.null(meta$corpus_dir)) {
+    .oas_snapshot_release(meta$corpus_dir[[1L]])
+  }
   openalexEcosystemCore::write_dataset_json(
-    output, "openalexSnapshot", utils::packageVersion("openalexSnapshot"), "snapshot",
-    id_format = "<id>", partition_keys = character(),
-    derived_from = list(c(list(source = "openalex-snapshot"), if (!is.null(release)) list(release = release)))
+    output,
+    "openalexSnapshot",
+    utils::packageVersion("openalexSnapshot"),
+    "snapshot",
+    id_format = "<id>",
+    partition_keys = character(),
+    derived_from = list(c(
+      list(source = "openalex-snapshot"),
+      if (!is.null(release)) list(release = release)
+    ))
   )
 }

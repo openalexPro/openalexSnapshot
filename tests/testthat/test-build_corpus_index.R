@@ -3,11 +3,15 @@
 # make_tiny_corpus() lives in helper.R.
 
 test_that("build_corpus_index() needs root_dir or an existing corpus", {
-  expect_error(build_corpus_index(verbose = FALSE),
-               "Provide either `root_dir` or `corpus`")
   expect_error(
-    build_corpus_index(corpus = file.path(withr::local_tempdir(), "nope"),
-                       verbose = FALSE),
+    build_corpus_index(verbose = FALSE),
+    "Provide either `root_dir` or `corpus`"
+  )
+  expect_error(
+    build_corpus_index(
+      corpus = file.path(withr::local_tempdir(), "nope"),
+      verbose = FALSE
+    ),
     "corpus does not exist"
   )
 })
@@ -21,8 +25,10 @@ test_that("root_dir mode indexes every dataset and ignores hidden directories", 
 
   res <- build_corpus_index(root_dir = tmp, verbose = FALSE)
   expect_equal(res, tmp)
-  expect_setequal(list.files(file.path(tmp, "parquet")),
-                  c("works", "works_id_idx"))
+  expect_setequal(
+    list.files(file.path(tmp, "parquet")),
+    c("works", "works_id_idx")
+  )
   expect_true(file.exists(
     file.path(tmp, "parquet", "works_id_idx", "_index_meta.parquet")
   ))
@@ -31,7 +37,7 @@ test_that("root_dir mode indexes every dataset and ignores hidden directories", 
 test_that("root_dir mode with explicit data_sets indexes only those", {
   tmp <- withr::local_tempdir()
   make_tiny_corpus(tmp)
-  dir.create(file.path(tmp, "parquet", "authors"))   # empty: would error
+  dir.create(file.path(tmp, "parquet", "authors")) # empty: would error
 
   build_corpus_index(root_dir = tmp, data_sets = "works", verbose = FALSE)
   expect_true(dir.exists(file.path(tmp, "parquet", "works_id_idx")))
@@ -43,10 +49,14 @@ test_that("re-running root_dir mode does not treat index directories as datasets
   make_tiny_corpus(tmp)
   build_corpus_index(root_dir = tmp, verbose = FALSE)
 
-  expect_message(build_corpus_index(root_dir = tmp, verbose = FALSE),
-                 "creation skipped")
-  expect_setequal(list.files(file.path(tmp, "parquet")),
-                  c("works", "works_id_idx"))
+  expect_message(
+    build_corpus_index(root_dir = tmp, verbose = FALSE),
+    "creation skipped"
+  )
+  expect_setequal(
+    list.files(file.path(tmp, "parquet")),
+    c("works", "works_id_idx")
+  )
 })
 
 test_that("verbose = TRUE reports the derived block_size and both stages", {
@@ -57,11 +67,17 @@ test_that("verbose = TRUE reports the derived block_size and both stages", {
     idx <- build_corpus_index(corpus = corpus, verbose = TRUE)
   )
   bs <- as.numeric(.oas_read_index_meta(idx)$block_size)
-  expect_match(msgs, paste0("derived block_size = ",
-                            format(bs, scientific = FALSE)), all = FALSE)
+  expect_match(
+    msgs,
+    paste0("derived block_size = ", format(bs, scientific = FALSE)),
+    all = FALSE
+  )
   expect_match(msgs, "^Building index from: ", all = FALSE)
-  expect_match(msgs, "^Stage 1: 1 parquet files in 1 batches sequentially",
-               all = FALSE)
+  expect_match(
+    msgs,
+    "^Stage 1: 1 parquet files in 1 batches sequentially",
+    all = FALSE
+  )
   expect_match(msgs, "^Stage 2: sorting [0-9]+ blocks", all = FALSE)
   expect_match(msgs, "^Done! 12 rows in ", all = FALSE)
   expect_match(msgs, "^Total time: ", all = FALSE)
@@ -71,8 +87,7 @@ test_that("an explicit block_size is used as given, without deriving one", {
   tmp <- withr::local_tempdir()
   corpus <- make_tiny_corpus(tmp)
   msgs <- capture_messages(
-    idx <- build_corpus_index(corpus = corpus, block_size = 1e7,
-                              verbose = TRUE)
+    idx <- build_corpus_index(corpus = corpus, block_size = 1e7, verbose = TRUE)
   )
   expect_false(any(grepl("derived block_size", msgs)))
   expect_equal(as.numeric(.oas_read_index_meta(idx)$block_size), 1e7)
@@ -88,8 +103,12 @@ test_that("an interrupted build resumes its completed Stage-1 batches", {
       stop("simulated interruption")
     })
     expect_error(
-      build_corpus_index(corpus = corpus, temp_dir = work,
-                         block_size = 1e7, verbose = FALSE),
+      build_corpus_index(
+        corpus = corpus,
+        temp_dir = work,
+        block_size = 1e7,
+        verbose = FALSE
+      ),
       "simulated interruption"
     )
   })
@@ -97,12 +116,16 @@ test_that("an interrupted build resumes its completed Stage-1 batches", {
   expect_true(file.exists(marker))
   shards_before <- list.files(file.path(work, "shards"), recursive = TRUE)
 
-  idx <- build_corpus_index(corpus = corpus, temp_dir = work,
-                            block_size = 1e7, verbose = FALSE)
+  idx <- build_corpus_index(
+    corpus = corpus,
+    temp_dir = work,
+    block_size = 1e7,
+    verbose = FALSE
+  )
   meta <- .oas_read_index_meta(idx)
   expect_equal(as.numeric(meta$n_rows), 12)
   expect_gt(length(shards_before), 0L)
-  expect_false(dir.exists(work))       # temp_dir is cleaned up on success
+  expect_false(dir.exists(work)) # temp_dir is cleaned up on success
 })
 
 test_that("partial shards of an unfinished batch are cleared before re-running", {
@@ -114,8 +137,12 @@ test_that("partial shards of an unfinished batch are cleared before re-running",
   dir.create(dirname(stale), recursive = TRUE)
   writeLines("not a parquet file", stale)
 
-  idx <- build_corpus_index(corpus = corpus, temp_dir = work,
-                            block_size = 1e7, verbose = FALSE)
+  idx <- build_corpus_index(
+    corpus = corpus,
+    temp_dir = work,
+    block_size = 1e7,
+    verbose = FALSE
+  )
   expect_equal(as.numeric(.oas_read_index_meta(idx)$n_rows), 12)
 })
 
@@ -123,12 +150,17 @@ test_that("a corpus with no rows fails clearly", {
   tmp <- withr::local_tempdir()
   d <- file.path(tmp, "parquet", "works", "updated_date=2020-01-01")
   dir.create(d, recursive = TRUE)
-  arrow::write_parquet(data.frame(id = character(0)),
-                       file.path(d, "part_0000.parquet"))
+  arrow::write_parquet(
+    data.frame(id = character(0)),
+    file.path(d, "part_0000.parquet")
+  )
   expect_error(
-    build_corpus_index(corpus = file.path(tmp, "parquet", "works"),
-                       block_size = 1e7, temp_dir = file.path(tmp, "work"),
-                       verbose = FALSE),
+    build_corpus_index(
+      corpus = file.path(tmp, "parquet", "works"),
+      block_size = 1e7,
+      temp_dir = file.path(tmp, "work"),
+      verbose = FALSE
+    ),
     "No index rows were produced"
   )
 })
@@ -138,21 +170,31 @@ test_that("a failed build does not poison a later build of another corpus", {
   tmp1 <- withr::local_tempdir()
   d <- file.path(tmp1, "parquet", "works", "updated_date=2020-01-01")
   dir.create(d, recursive = TRUE)
-  arrow::write_parquet(data.frame(id = character(0)),
-                       file.path(d, "part_0000.parquet"))
+  arrow::write_parquet(
+    data.frame(id = character(0)),
+    file.path(d, "part_0000.parquet")
+  )
   expect_error(
-    build_corpus_index(corpus = file.path(tmp1, "parquet", "works"),
-                       block_size = 1e7, verbose = FALSE),
+    build_corpus_index(
+      corpus = file.path(tmp1, "parquet", "works"),
+      block_size = 1e7,
+      verbose = FALSE
+    ),
     "No index rows were produced"
   )
-  stale <- .oas_default_temp_dir(normalizePath(file.path(tmp1, "parquet", "works")),
-                                 "_id_idx")
+  stale <- .oas_default_temp_dir(
+    normalizePath(file.path(tmp1, "parquet", "works")),
+    "_id_idx"
+  )
   expect_true(file.exists(file.path(stale, ".done", "b00001")))
   withr::defer(unlink(stale, recursive = TRUE))
 
   # A different, valid corpus also named "works" must build from scratch.
   tmp2 <- withr::local_tempdir()
-  idx <- build_corpus_index(corpus = make_tiny_corpus(tmp2),
-                            block_size = 1e7, verbose = FALSE)
+  idx <- build_corpus_index(
+    corpus = make_tiny_corpus(tmp2),
+    block_size = 1e7,
+    verbose = FALSE
+  )
   expect_equal(as.numeric(.oas_read_index_meta(idx)$n_rows), 12)
 })
