@@ -111,7 +111,7 @@
     )
   }
   if (!is.null(add_columns)) {
-    if (is.null(names(add_columns)) || any(!nzchar(names(add_columns)))) {
+    if (is.null(names(add_columns)) || !all(nzchar(names(add_columns)))) {
       stop("`add_columns` must be a named list.", call. = FALSE)
     }
     extras <- sprintf(

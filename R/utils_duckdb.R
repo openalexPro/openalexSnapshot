@@ -454,7 +454,7 @@
     "%s(%s = \"%s\")",
     builder,
     hint_arg,
-    if (is.null(hint_val)) "<snapshot>" else hint_val
+    hint_val %||% "<snapshot>"
   )
 
   if (kind %in% c("citation", "id")) {
@@ -528,7 +528,7 @@
 #' @noRd
 .oas_snapshot_release <- function(corpus_dir) {
   d <- list.dirs(corpus_dir, full.names = FALSE, recursive = FALSE)
-  d <- sub("^updated_date=", "", grep("^updated_date=", d, value = TRUE))
+  d <- sub("^updated_date=", "", grepv("^updated_date=", d))
   if (length(d)) max(d)
 }
 

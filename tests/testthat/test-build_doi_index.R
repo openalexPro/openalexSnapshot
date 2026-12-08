@@ -39,7 +39,7 @@ test_that("works without a DOI are absent from the index", {
   src <- dplyr::collect(arrow::open_dataset(corpus))
   d <- as.data.frame(arrow::read_parquet(idx))
   expect_equal(nrow(d), sum(!is.na(src$doi)))
-  expect_false(any(is.na(d$doi)))
+  expect_false(anyNA(d$doi))
 })
 
 test_that("the SQL and R DOI normalisers agree on every indexed DOI", {

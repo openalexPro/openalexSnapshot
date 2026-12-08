@@ -100,7 +100,7 @@ get_citing <- function(
     citation_index,
     "citation",
     "build_citation_index",
-    hint_val = if (!is.null(root_dir)) root_dir else NULL
+    hint_val = root_dir
   )
 
   meta <- .oas_read_index_meta(citation_index)

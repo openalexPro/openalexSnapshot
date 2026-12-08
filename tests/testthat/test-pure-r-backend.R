@@ -233,10 +233,9 @@ test_that("the id index spans several blocks and records block_size", {
   corpus <- make_tiny_corpus(tmp)
   idx <- build_corpus_index(corpus = corpus, backend = "r", verbose = FALSE)
 
-  blocks <- grep(
+  blocks <- grepv(
     "^id_block=",
-    list.dirs(idx, recursive = FALSE, full.names = FALSE),
-    value = TRUE
+    list.dirs(idx, recursive = FALSE, full.names = FALSE)
   )
   expect_gt(length(blocks), 1L) # fixture ids are spread deliberately
   meta <- .oas_read_index_meta(idx)
@@ -345,10 +344,9 @@ test_that("id extraction is generic, not works-only", {
   expect_setequal(got$id, ids)
 
   # and they are spread over blocks rather than collapsing into one
-  blocks <- grep(
+  blocks <- grepv(
     "^id_block=",
-    list.dirs(idx, recursive = FALSE, full.names = FALSE),
-    value = TRUE
+    list.dirs(idx, recursive = FALSE, full.names = FALSE)
   )
   expect_gt(length(blocks), 1L)
   expect_false(any(grepl("id_block=__HIVE_DEFAULT", blocks)))
@@ -414,7 +412,7 @@ test_that(".oas_plan_batches() groups by byte budget, never by file count", {
   b <- .oas_plan_batches(files, batch_bytes = 1024 * 1024) # 1 MB budget
   expect_setequal(unlist(b), files) # nothing dropped
   expect_equal(length(unlist(b)), length(files)) # nothing duplicated
-  expect_true(all(vapply(b, length, integer(1)) >= 1L))
+  expect_true(all(lengths(b) >= 1L))
 
   # a file larger than the budget still gets its own batch rather than vanishing
   big <- mk("big", 4096)

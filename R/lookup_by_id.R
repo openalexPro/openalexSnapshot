@@ -161,7 +161,7 @@ lookup_by_id <- function(
 
   if (is.null(data_sets)) {
     idx_dirs <- list.dirs(parquet_root, full.names = FALSE, recursive = FALSE)
-    data_sets <- sub("_id_idx$", "", grep("_id_idx$", idx_dirs, value = TRUE))
+    data_sets <- sub("_id_idx$", "", grepv("_id_idx$", idx_dirs))
   }
 
   if (length(data_sets) == 0L) {

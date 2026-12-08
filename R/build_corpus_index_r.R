@@ -180,10 +180,9 @@
   if (isTRUE(verbose)) {
     message("    Stage 1 complete.")
   }
-  blocks <- grep(
+  blocks <- grepv(
     "^id_block=",
-    list.dirs(shards_dir, recursive = FALSE, full.names = FALSE),
-    value = TRUE
+    list.dirs(shards_dir, recursive = FALSE, full.names = FALSE)
   )
   if (length(blocks) == 0L) {
     stop("No index rows were produced from: ", corpus_dir, call. = FALSE)

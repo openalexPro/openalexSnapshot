@@ -54,7 +54,7 @@ doi_to_id <- function(
     index_file,
     "doi",
     "build_doi_index",
-    hint_val = if (!is.null(root_dir)) root_dir else NULL
+    hint_val = root_dir
   )
 
   key <- eco_normalize_doi(doi)
