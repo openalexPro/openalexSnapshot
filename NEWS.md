@@ -1,4 +1,4 @@
-# openalexSnapshot (development version)
+# openalexSnapshot 0.4.0
 
 * **Breaking:** a works extract written by `lookup_by_id()` (and so by
   `lookup_by_doi()`, `get_cited()` and `get_citing()` with `output`) is a corpus
