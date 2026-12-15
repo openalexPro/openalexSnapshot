@@ -76,9 +76,9 @@
 #' @param compression Parquet compression codec.
 #' @param overwrite Rebuild an existing index.
 #' @param verbose Print progress.
-#' @param corpus_dir Explicit path to a single dataset Parquet directory.
+#' @param corpus Explicit path to a single dataset Parquet directory.
 #'
-#' @return Invisibly, the path to the index directory (`corpus_dir` mode) or
+#' @return Invisibly, the path to the index directory (`corpus` mode) or
 #'   `root_dir`.
 #'
 #' @details Each part file holds:
@@ -94,85 +94,107 @@
 #'
 #' @seealso [get_citing()], [get_cited()]
 #' @export
-build_citation_index <- function(root_dir = NULL,
-                                 data_sets = "works",
-                                 workers = NULL,
-                                 memory_limit = NULL,
-                                 retry_memory_limit = "12GB",
-                                 temp_dir = NULL,
-                                 block_size = 1e7,
-                                 batch_bytes = 1e9,
-                                 compression = "zstd",
-                                 overwrite = FALSE,
-                                 verbose = TRUE,
-                                 corpus_dir = NULL) {
+build_citation_index <- function(
+  root_dir = NULL,
+  data_sets = "works",
+  workers = NULL,
+  memory_limit = NULL,
+  retry_memory_limit = "12GB",
+  temp_dir = NULL,
+  block_size = 1e7,
+  batch_bytes = 1e9,
+  compression = "zstd",
+  overwrite = FALSE,
+  verbose = TRUE,
+  corpus = NULL
+) {
   build_one <- function(dir) {
     .oas_build_one_citation_index(
-      corpus_dir = dir, workers = workers, memory_limit = memory_limit,
+      corpus_dir = dir,
+      workers = workers,
+      memory_limit = memory_limit,
       retry_memory_limit = retry_memory_limit,
-      temp_dir = temp_dir, block_size = block_size, batch_bytes = batch_bytes,
-      compression = compression, overwrite = overwrite, verbose = verbose
+      temp_dir = temp_dir,
+      block_size = block_size,
+      batch_bytes = batch_bytes,
+      compression = compression,
+      overwrite = overwrite,
+      verbose = verbose
     )
   }
 
-  if (!is.null(corpus_dir)) return(invisible(build_one(corpus_dir)))
+  if (!is.null(corpus)) {
+    return(invisible(build_one(corpus)))
+  }
   if (is.null(root_dir)) {
-    stop("Provide either `root_dir` or `corpus_dir`.", call. = FALSE)
+    stop("Provide either `root_dir` or `corpus`.", call. = FALSE)
   }
   parquet_root <- .oas_parquet_root(root_dir)
-  for (ds in data_sets) build_one(file.path(parquet_root, ds))
+  for (ds in data_sets) {
+    build_one(file.path(parquet_root, ds))
+  }
   invisible(root_dir)
 }
 
 #' @noRd
-.oas_build_one_citation_index <- function(corpus_dir,
-                                          workers = NULL,
-                                          memory_limit = NULL,
-                                          retry_memory_limit = "12GB",
-                                          temp_dir = NULL,
-                                          block_size = 1e7,
-                                          batch_bytes = 1e9,
-                                          compression = "zstd",
-                                          overwrite = FALSE,
-                                          verbose = TRUE) {
+.oas_build_one_citation_index <- function(
+  corpus_dir,
+  workers = NULL,
+  memory_limit = NULL,
+  retry_memory_limit = "12GB",
+  temp_dir = NULL,
+  block_size = 1e7,
+  batch_bytes = 1e9,
+  compression = "zstd",
+  overwrite = FALSE,
+  verbose = TRUE
+) {
   if (!dir.exists(corpus_dir)) {
-    stop("corpus_dir does not exist: ", corpus_dir, call. = FALSE)
+    stop("corpus does not exist: ", corpus_dir, call. = FALSE)
   }
-  corpus_dir  <- normalizePath(corpus_dir)
-  parent_dir  <- dirname(corpus_dir)
+  corpus_dir <- normalizePath(corpus_dir)
+  parent_dir <- dirname(corpus_dir)
   corpus_name <- basename(corpus_dir)
-  index_dir   <- file.path(parent_dir, paste0(corpus_name, "_cite_idx"))
-  block_size  <- as.integer(block_size)
-  comp        <- toupper(compression)
+  index_dir <- file.path(parent_dir, paste0(corpus_name, "_cite_idx"))
+  block_size <- as.integer(block_size)
+  comp <- toupper(compression)
 
   complete <- file.exists(file.path(index_dir, "_index_meta.parquet"))
   if (dir.exists(index_dir) && complete && !isTRUE(overwrite)) {
-    message("index exists - creation skipped",
-            " - delete manually or use overwrite = TRUE to re-create: ",
-            index_dir)
+    message(
+      "index exists - creation skipped",
+      " - delete manually or use overwrite = TRUE to re-create: ",
+      index_dir
+    )
     return(invisible(index_dir))
   }
-  if (isTRUE(overwrite)) unlink(index_dir, recursive = TRUE)
+  if (isTRUE(overwrite)) {
+    unlink(index_dir, recursive = TRUE)
+  }
 
   files <- .oas_corpus_files(corpus_dir)
   if (is.null(temp_dir)) {
     temp_dir <- .oas_default_temp_dir(corpus_dir, "_cite_idx")
   }
   shards_dir <- file.path(temp_dir, "shards")
-  done_dir   <- file.path(temp_dir, ".done")
+  done_dir <- file.path(temp_dir, ".done")
   dir.create(shards_dir, recursive = TRUE, showWarnings = FALSE)
-  dir.create(done_dir,   recursive = TRUE, showWarnings = FALSE)
+  dir.create(done_dir, recursive = TRUE, showWarnings = FALSE)
 
-  sniff_con <- .oas_con()
-  refs <- tryCatch(.oas_refs_expr(sniff_con, files, alias = "w"),
-                   finally = DBI::dbDisconnect(sniff_con, shutdown = TRUE))
+  sniff_con <- eco_con()
+  refs <- tryCatch(
+    .oas_refs_expr(sniff_con, files, alias = "w"),
+    finally = DBI::dbDisconnect(sniff_con, shutdown = TRUE)
+  )
 
   # Peak usage is the finished index plus its transient shards. Measured on the
   # real corpus: 900 GB of source produced an 18.4 GB index, so ~2% of source
   # each for index and shards, plus spill headroom.
-  .oas_check_space(temp_dir,
-                   need_bytes = 0.05 * sum(file.info(files)$size, na.rm = TRUE),
-                   what = "citation index")
+  .oas_check_space(
+    temp_dir,
+    need_bytes = 0.05 * sum(file.info(files)$size, na.rm = TRUE),
+    what = "citation index"
+  )
 
   batches <- .oas_plan_batches(files, batch_bytes = batch_bytes)
   total_start <- Sys.time()
@@ -181,8 +203,14 @@ build_citation_index <- function(root_dir = NULL,
     message("Building citation index from: ", corpus_dir)
     message("    Writing to: ", index_dir)
     message("    referenced_works encoding: ", refs$enc)
-    message("Stage 1: ", length(files), " files in ", length(batches),
-            " batches, block_size = ", format(block_size, scientific = FALSE))
+    message(
+      "Stage 1: ",
+      length(files),
+      " files in ",
+      length(batches),
+      " batches, block_size = ",
+      format(block_size, scientific = FALSE)
+    )
   }
 
   # One DuckDB thread per worker when running in parallel -- the processes
@@ -199,45 +227,72 @@ build_citation_index <- function(root_dir = NULL,
   failed <- progressr::with_progress(
     {
       p <- progressr::progressor(along = batches)
-      unlist(future.apply::future_lapply(seq_along(batches), function(i) {
-        tag    <- sprintf("b%05d", i)
-        marker <- file.path(done_dir, tag)
-        if (file.exists(marker)) {          # resume
+      unlist(future.apply::future_lapply(
+        seq_along(batches),
+        function(i) {
+          tag <- sprintf("b%05d", i)
+          marker <- file.path(done_dir, tag)
+          if (file.exists(marker)) {
+            # resume
+            p()
+            return(invisible(NULL))
+          }
+          # A partitioned COPY writes many files, so file existence is not a
+          # completion marker. Clear any partial output from an interrupted run;
+          # FILENAME_PATTERN is what makes those files identifiable (and what
+          # makes concurrent writes into one shard tree safe).
+          partial <- list.files(
+            shards_dir,
+            pattern = paste0("^", tag, "_"),
+            recursive = TRUE,
+            full.names = TRUE
+          )
+          if (length(partial)) {
+            unlink(partial)
+          }
+
+          # Each worker needs its OWN DuckDB spill directory. Concurrent DuckDB
+          # instances sharing one temp_directory write colliding
+          # duckdb_temp_storage_*.tmp files and corrupt each other's spill.
+          wcon <- eco_con(
+            memory_limit = memory_limit,
+            temp_dir = file.path(temp_dir, "duckdb", tag),
+            threads = wthreads,
+            preserve_order = FALSE
+          )
+          on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
+          # Default is 100, which is below the partition count; leaving it there
+          # makes DuckDB rotate files and emit far more shards than expected.
+          DBI::dbExecute(wcon, "SET partitioned_write_max_open_files = 512")
+          # Stage-1 shards are throwaway input to Stage 2, so row-group size is
+          # irrelevant to read performance here -- but on a write fanned out over
+          # hundreds of partitions DuckDB sizes its per-partition buffers from it,
+          # and a large value is what pushes a dense batch out of memory. Keep it
+          # small; Stage 2 sets the size that actually matters.
+
+          q <- .oas_stage1_sql(
+            batches[[i]],
+            refs$expr,
+            block_size,
+            shards_dir,
+            tag,
+            comp
+          )
+          ok <- tryCatch(
+            {
+              DBI::dbExecute(wcon, q)
+              TRUE
+            },
+            error = function(e) conditionMessage(e)
+          )
+          if (isTRUE(ok)) {
+            file.create(marker)
+          }
           p()
-          return(invisible(NULL))
-        }
-        # A partitioned COPY writes many files, so file existence is not a
-        # completion marker. Clear any partial output from an interrupted run;
-        # FILENAME_PATTERN is what makes those files identifiable (and what
-        # makes concurrent writes into one shard tree safe).
-        partial <- list.files(shards_dir, pattern = paste0("^", tag, "_"),
-                              recursive = TRUE, full.names = TRUE)
-        if (length(partial)) unlink(partial)
-
-        # Each worker needs its OWN DuckDB spill directory. Concurrent DuckDB
-        # instances sharing one temp_directory write colliding
-        # duckdb_temp_storage_*.tmp files and corrupt each other's spill.
-        wcon <- .oas_con(memory_limit = memory_limit,
-                         temp_dir = file.path(temp_dir, "duckdb", tag),
-                         threads = wthreads, preserve_order = FALSE)
-        on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
-        # Default is 100, which is below the partition count; leaving it there
-        # makes DuckDB rotate files and emit far more shards than expected.
-        DBI::dbExecute(wcon, "SET partitioned_write_max_open_files = 512")
-        # Stage-1 shards are throwaway input to Stage 2, so row-group size is
-        # irrelevant to read performance here -- but on a write fanned out over
-        # hundreds of partitions DuckDB sizes its per-partition buffers from it,
-        # and a large value is what pushes a dense batch out of memory. Keep it
-        # small; Stage 2 sets the size that actually matters.
-
-        q <- .oas_stage1_sql(batches[[i]], refs$expr, block_size, shards_dir,
-                             tag, comp)
-        ok <- tryCatch({ DBI::dbExecute(wcon, q); TRUE },
-                       error = function(e) conditionMessage(e))
-        if (isTRUE(ok)) file.create(marker)
-        p()
-        if (isTRUE(ok)) NA_integer_ else i
-      }, future.seed = TRUE))
+          if (isTRUE(ok)) NA_integer_ else i
+        },
+        future.seed = TRUE
+      ))
     },
     handlers = progressr::handler_cli()
   )
@@ -253,31 +308,63 @@ build_citation_index <- function(root_dir = NULL,
   # competing workers.
   if (length(failed)) {
     if (isTRUE(verbose)) {
-      message("    ", length(failed), " batch(es) exceeded the per-worker ",
-              "memory limit; retrying sequentially ...")
+      message(
+        "    ",
+        length(failed),
+        " batch(es) exceeded the per-worker ",
+        "memory limit; retrying sequentially ..."
+      )
     }
     future::plan(future::sequential)
     for (i in failed) {
       tag <- sprintf("b%05d", i)
-      partial <- list.files(shards_dir, pattern = paste0("^", tag, "_"),
-                            recursive = TRUE, full.names = TRUE)
-      if (length(partial)) unlink(partial)
-      rcon <- .oas_con(memory_limit = retry_memory_limit,
-                       temp_dir = file.path(temp_dir, "duckdb", tag),
-                       threads = NULL, preserve_order = FALSE)
+      partial <- list.files(
+        shards_dir,
+        pattern = paste0("^", tag, "_"),
+        recursive = TRUE,
+        full.names = TRUE
+      )
+      if (length(partial)) {
+        unlink(partial)
+      }
+      rcon <- eco_con(
+        memory_limit = retry_memory_limit,
+        temp_dir = file.path(temp_dir, "duckdb", tag),
+        threads = NULL,
+        preserve_order = FALSE
+      )
       DBI::dbExecute(rcon, "SET partitioned_write_max_open_files = 512")
-      res <- tryCatch({ DBI::dbExecute(rcon, .oas_stage1_sql(
-                          batches[[i]], refs$expr, block_size, shards_dir, tag, comp))
-                        TRUE },
-                      error = function(e) conditionMessage(e))
+      res <- tryCatch(
+        {
+          DBI::dbExecute(
+            rcon,
+            .oas_stage1_sql(
+              batches[[i]],
+              refs$expr,
+              block_size,
+              shards_dir,
+              tag,
+              comp
+            )
+          )
+          TRUE
+        },
+        error = function(e) conditionMessage(e)
+      )
       DBI::dbDisconnect(rcon, shutdown = TRUE)
       if (isTRUE(res)) {
         file.create(file.path(done_dir, tag))
       } else {
-        stop("Batch ", i, " failed even on a sequential retry with ",
-             retry_memory_limit, ": ", res,
-             "\nLower `batch_bytes` and re-run; completed batches are resumed.",
-             call. = FALSE)
+        stop(
+          "Batch ",
+          i,
+          " failed even on a sequential retry with ",
+          retry_memory_limit,
+          ": ",
+          res,
+          "\nLower `batch_bytes` and re-run; completed batches are resumed.",
+          call. = FALSE
+        )
       }
     }
   }
@@ -286,8 +373,10 @@ build_citation_index <- function(root_dir = NULL,
   blocks <- list.dirs(shards_dir, recursive = FALSE, full.names = FALSE)
   blocks <- blocks[grepl("^cited_block=", blocks)]
   if (length(blocks) == 0L) {
-    stop("No edges were extracted; is `referenced_works` empty throughout?",
-         call. = FALSE)
+    stop(
+      "No edges were extracted; is `referenced_works` empty throughout?",
+      call. = FALSE
+    )
   }
   dir.create(index_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -299,64 +388,104 @@ build_citation_index <- function(root_dir = NULL,
   n_edges <- progressr::with_progress(
     {
       p <- progressr::progressor(along = blocks)
-      unlist(future.apply::future_lapply(blocks, function(b) {
-        out_sub <- file.path(index_dir, b)
-        dir.create(out_sub, recursive = TRUE, showWarnings = FALSE)
-        out_file <- file.path(out_sub, "part-0.parquet")
+      unlist(future.apply::future_lapply(
+        blocks,
+        function(b) {
+          out_sub <- file.path(index_dir, b)
+          dir.create(out_sub, recursive = TRUE, showWarnings = FALSE)
+          out_file <- file.path(out_sub, "part-0.parquet")
 
-        # preserve_insertion_order = TRUE is required here: without it the
-        # parallel writer may emit row groups out of order and the row-group
-        # min/max on cited_id -- the whole basis of the fast lookup -- become
-        # useless. It is deliberately FALSE in Stage 1, where order is
-        # irrelevant.
-        wcon <- .oas_con(memory_limit = memory_limit,
-                         temp_dir = file.path(temp_dir, "duckdb", b),
-                         threads = wthreads, preserve_order = TRUE)
-        on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
+          # preserve_insertion_order = TRUE is required here: without it the
+          # parallel writer may emit row groups out of order and the row-group
+          # min/max on cited_id -- the whole basis of the fast lookup -- become
+          # useless. It is deliberately FALSE in Stage 1, where order is
+          # irrelevant.
+          wcon <- eco_con(
+            memory_limit = memory_limit,
+            temp_dir = file.path(temp_dir, "duckdb", b),
+            threads = wthreads,
+            preserve_order = TRUE
+          )
+          on.exit(DBI::dbDisconnect(wcon, shutdown = TRUE), add = TRUE)
 
-        src <- .oas_sql_str(paste0(.oas_fwd(file.path(shards_dir, b)), "/*.parquet"))
-        DBI::dbExecute(wcon, paste0(
-          "COPY (SELECT DISTINCT cited_id, citing_id FROM read_parquet(", src,
-          ", hive_partitioning = false) ORDER BY cited_id, citing_id) TO ",
-          .oas_sql_str(.oas_fwd(out_file)),
-          " (FORMAT PARQUET, COMPRESSION ", comp, ", ROW_GROUP_SIZE 200000)"
-        ))
-        n <- DBI::dbGetQuery(wcon, paste0(
-          "SELECT count(*) AS n FROM read_parquet(",
-          .oas_sql_str(.oas_fwd(out_file)), ")"))$n[[1L]]
-        p()
-        n
-      }, future.seed = TRUE))
+          src <- eco_sql_str(paste0(
+            .oas_fwd(file.path(shards_dir, b)),
+            "/*.parquet"
+          ))
+          DBI::dbExecute(
+            wcon,
+            paste0(
+              "COPY (SELECT DISTINCT cited_id, citing_id FROM read_parquet(",
+              src,
+              ", hive_partitioning = false) ORDER BY cited_id, citing_id) TO ",
+              eco_sql_str(.oas_fwd(out_file)),
+              " (FORMAT PARQUET, COMPRESSION ",
+              comp,
+              ", ROW_GROUP_SIZE 200000)"
+            )
+          )
+          n <- DBI::dbGetQuery(
+            wcon,
+            paste0(
+              "SELECT count(*) AS n FROM read_parquet(",
+              eco_sql_str(.oas_fwd(out_file)),
+              ")"
+            )
+          )$n[[1L]]
+          p()
+          n
+        },
+        future.seed = TRUE
+      ))
     },
     handlers = progressr::handler_cli()
   )
 
   # Metadata sidecar, written last: its presence marks the index complete.
-  .oas_write_index_meta(index_dir, data.frame(
-    index_type      = "citation",
-    corpus_dir      = corpus_dir,
-    block_size      = block_size,
-    ref_encoding    = refs$enc,
-    n_source_files  = length(files),
-    source_bytes    = sum(file.info(files)$size, na.rm = TRUE),
-    n_edges         = sum(n_edges),
-    n_blocks        = length(blocks),
-    built_at        = Sys.time(),
-    builder_version = as.character(utils::packageVersion("openalexSnapshot")),
-    stringsAsFactors = FALSE
-  ))
+  .oas_write_index_meta(
+    index_dir,
+    data.frame(
+      index_type = "citation",
+      corpus_dir = corpus_dir,
+      block_size = block_size,
+      ref_encoding = refs$enc,
+      n_source_files = length(files),
+      source_bytes = sum(file.info(files)$size, na.rm = TRUE),
+      n_edges = sum(n_edges),
+      n_blocks = length(blocks),
+      built_at = Sys.time(),
+      builder_version = as.character(utils::packageVersion("openalexSnapshot")),
+      stringsAsFactors = FALSE
+    )
+  )
 
   unlink(temp_dir, recursive = TRUE)
 
   if (isTRUE(verbose)) {
-    sz <- sum(file.info(list.files(index_dir, recursive = TRUE,
-                                   full.names = TRUE))$size, na.rm = TRUE)
-    message("Done! ", format(sum(n_edges), big.mark = ","), " edges in ",
-            length(blocks), " blocks, ", round(sz / 1024^3, 3), " GB (",
-            round(sz / max(sum(n_edges), 1), 2), " bytes/edge)")
-    message("Total time: ",
-            round(difftime(Sys.time(), total_start, units = "mins"), 2),
-            " minutes")
+    sz <- sum(
+      file.info(list.files(
+        index_dir,
+        recursive = TRUE,
+        full.names = TRUE
+      ))$size,
+      na.rm = TRUE
+    )
+    message(
+      "Done! ",
+      format(sum(n_edges), big.mark = ","),
+      " edges in ",
+      length(blocks),
+      " blocks, ",
+      round(sz / 1024^3, 3),
+      " GB (",
+      round(sz / max(sum(n_edges), 1), 2),
+      " bytes/edge)"
+    )
+    message(
+      "Total time: ",
+      round(difftime(Sys.time(), total_start, units = "mins"), 2),
+      " minutes"
+    )
   }
   invisible(index_dir)
 }
@@ -365,27 +494,42 @@ build_citation_index <- function(root_dir = NULL,
 #'
 #' Shared by the parallel pass and the sequential retry so the two cannot drift.
 #' @noRd
-.oas_stage1_sql <- function(files, refs_expr, block_size, shards_dir, tag, comp) {
+.oas_stage1_sql <- function(
+  files,
+  refs_expr,
+  block_size,
+  shards_dir,
+  tag,
+  comp
+) {
   # IDs are stored as long-form strings for consistency with
   # <dataset>_id_idx/ and <dataset>_doi_idx.parquet, which both use
   # 'https://openalex.org/W...'. The numeric form is still derived here, but
   # only to compute cited_block; it is not stored.
   paste0(
     "COPY (SELECT cited_id, citing_id, ",
-    "  CAST(cited_num // ", block_size, " AS INTEGER) AS cited_block ",
+    "  CAST(cited_num // ",
+    block_size,
+    " AS INTEGER) AS cited_block ",
     "FROM (SELECT ",
     "   'https://openalex.org/W' || substr(r.ref, position('/W' IN r.ref) + 2) AS cited_id, ",
     "   'https://openalex.org/W' || substr(w.id , position('/W' IN w.id ) + 2) AS citing_id, ",
     "   TRY_CAST(substr(r.ref, position('/W' IN r.ref) + 2) AS UBIGINT) AS cited_num ",
-    " FROM read_parquet(", .oas_sql_paths(files),
+    " FROM read_parquet(",
+    eco_sql_list(files, paths = TRUE),
     ", hive_partitioning = false) AS w, ",
-    " LATERAL UNNEST(", refs_expr, ") AS r(ref) ",
+    " LATERAL UNNEST(",
+    refs_expr,
+    ") AS r(ref) ",
     " WHERE w.referenced_works IS NOT NULL) ",
     "WHERE cited_num IS NOT NULL AND citing_id IS NOT NULL",
-    ") TO ", .oas_sql_str(.oas_fwd(shards_dir)),
-    " (FORMAT PARQUET, COMPRESSION ", comp,
+    ") TO ",
+    eco_sql_str(.oas_fwd(shards_dir)),
+    " (FORMAT PARQUET, COMPRESSION ",
+    comp,
     ", PARTITION_BY (cited_block)",
-    ", FILENAME_PATTERN ", .oas_sql_str(paste0(tag, "_{i}")),
+    ", FILENAME_PATTERN ",
+    eco_sql_str(paste0(tag, "_{i}")),
     ", OVERWRITE_OR_IGNORE, ROW_GROUP_SIZE 100000)"
   )
 }

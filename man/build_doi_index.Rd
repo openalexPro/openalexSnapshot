@@ -14,7 +14,7 @@ build_doi_index(
   compression = "zstd",
   overwrite = FALSE,
   verbose = TRUE,
-  corpus_dir = NULL
+  corpus = NULL
 )
 }
 \arguments{
@@ -48,11 +48,11 @@ finished index plus its transient shards.}
 
 \item{verbose}{Print progress.}
 
-\item{corpus_dir}{Explicit path to a single dataset Parquet directory. When
+\item{corpus}{Explicit path to a single dataset Parquet directory. When
 given, \code{root_dir} and \code{data_sets} are ignored.}
 }
 \value{
-Invisibly, the path to the index file (\code{corpus_dir} mode) or
+Invisibly, the path to the index file (\code{corpus} mode) or
 \code{root_dir}.
 }
 \description{

@@ -10,7 +10,7 @@
 #' 2. Combine the per-file shard indexes into a single Parquet index.
 #'
 #' Paths can be supplied as a single `root_dir` (which iterates over all
-#' requested `data_sets`) or as an explicit `corpus_dir` pointing to a single
+#' requested `data_sets`) or as an explicit `corpus` pointing to a single
 #' dataset directory.
 #'
 #' @param root_dir Root directory containing a `parquet/` subdirectory produced
@@ -19,7 +19,7 @@
 #' @param data_sets Character vector of dataset names to index (e.g.
 #'   `c("works", "authors")`). `NULL` indexes all datasets found under
 #'   `<root_dir>/parquet/`, skipping hidden folders and index folders
-#'   (names ending in `_idx`). Ignored when `corpus_dir` is provided.
+#'   (names ending in `_idx`). Ignored when `corpus` is provided.
 #' @param workers Number of parallel workers for Stage 1 indexing. Default is
 #'   `NULL` (sequential).
 #' @param memory_limit DuckDB memory limit (e.g., `"20GB"`). Default is `NULL`.
@@ -46,24 +46,16 @@
 #' @param overwrite If `TRUE`, rebuilds existing indexes. Default is `FALSE`
 #'   (skip if the index already exists).
 #' @param verbose Print progress messages. Default is `TRUE`.
-#' @param corpus_dir Explicit path to a single dataset Parquet directory (e.g.
+#' @param corpus Explicit path to a single dataset Parquet directory (e.g.
 #'   `"/Volumes/openalex/parquet/works"`). The index is written as a sibling
 #'   directory: `<parent>/<basename>_id_idx/`. When this is provided,
 #'   `root_dir` and `data_sets` are ignored.
 #' @param backend Retained only so that existing calls passing
-#'   `backend = "rust"` get an explanatory error. The compiled backend was
-#'   removed in 0.1.0; the package is pure R. `"auto"` (the default) and
-#'   `"r"` both use the pure-R/DuckDB implementation. `"rust"` uses the
-#'   compiled library and is **deprecated**: it writes an unsorted index and
-#'   supports neither `columns` nor `add_columns`. It will be removed in a
-#'   future release. `"auto"` (the default) uses the
-#'   compiled Rust library when it is loaded and the pure-R/DuckDB
-#'   implementation otherwise, so behaviour is unchanged for an installed
-#'   binary. `"r"` forces pure R and is always available. `"rust"` forces the
-#'   compiled path and errors if it is not loaded.
-#'
-#' @return When `corpus_dir` is provided, invisibly returns the path to the
-#'   created index file. When `root_dir` is used, invisibly returns `root_dir`.
+#'   `backend = "rust"` get an explanatory error: the compiled backend was
+#'   removed in 0.1.0 and the package is pure R. `"auto"` (the default) and
+#'   `"r"` both use the R/DuckDB implementation.
+#' @return When `corpus` is provided, invisibly returns the path to the
+#'   created index directory. When `root_dir` is used, invisibly returns `root_dir`.
 #'
 #' @details A hive-partitioned directory, not a single file:
 #'
@@ -91,42 +83,42 @@
 #'
 #' @export
 build_corpus_index <- function(
-  root_dir     = NULL,
-  data_sets    = NULL,
-  workers      = NULL,
+  root_dir = NULL,
+  data_sets = NULL,
+  workers = NULL,
   memory_limit = NULL,
-  temp_dir     = NULL,
-  batch_bytes  = 1e9,
-  block_size   = NULL,
-  overwrite    = FALSE,
-  verbose      = TRUE,
-  corpus_dir   = NULL,
-  backend      = c("auto", "r", "rust")
+  temp_dir = NULL,
+  batch_bytes = 1e9,
+  block_size = NULL,
+  overwrite = FALSE,
+  verbose = TRUE,
+  corpus = NULL,
+  backend = c("auto", "r", "rust")
 ) {
-  backend          <- .oas_backend(backend)
+  backend <- .oas_backend(backend)
 
   build_one <- function(dir) {
     .oas_build_one_index(
-      corpus_dir   = dir,
-      workers      = workers,
+      corpus_dir = dir,
+      workers = workers,
       memory_limit = memory_limit,
-      temp_dir     = temp_dir,
-      batch_bytes  = batch_bytes,
-      block_size   = block_size,
-      overwrite    = isTRUE(overwrite),
-      verbose      = isTRUE(verbose)
+      temp_dir = temp_dir,
+      batch_bytes = batch_bytes,
+      block_size = block_size,
+      overwrite = isTRUE(overwrite),
+      verbose = isTRUE(verbose)
     )
   }
 
-  # corpus_dir mode: index a single explicit directory -------------------------
-  if (!is.null(corpus_dir)) {
-    return(invisible(build_one(corpus_dir)))
+  # corpus mode: index a single explicit directory -------------------------
+  if (!is.null(corpus)) {
+    return(invisible(build_one(corpus)))
   }
 
   # root_dir mode: iterate over datasets ---------------------------------------
   if (is.null(root_dir)) {
     stop(
-      "Provide either `root_dir` or `corpus_dir`.",
+      "Provide either `root_dir` or `corpus`.",
       call. = FALSE
     )
   }
