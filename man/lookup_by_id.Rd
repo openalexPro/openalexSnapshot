@@ -7,7 +7,7 @@
 lookup_by_id(
   root_dir = NULL,
   ids,
-  project_dir = NULL,
+  project_folder = NULL,
   data_sets = NULL,
   workers = NULL,
   progress = TRUE,
@@ -18,7 +18,8 @@ lookup_by_id(
   columns = NULL,
   add_columns = NULL,
   memory_limit = NULL,
-  temp_dir = NULL
+  temp_dir = NULL,
+  name = "snapshot"
 )
 }
 \arguments{
@@ -26,15 +27,15 @@ lookup_by_id(
 produced by \code{\link[=build_corpus_index]{build_corpus_index()}}. Index files are expected at
 \verb{<root_dir>/parquet/<dataset>_id_idx/}.}
 
-\item{ids}{Character vector of OpenAlex IDs to retrieve. Can be long form
-(e.g. \code{"https://openalex.org/W2741809807"}) or short form
-(e.g. \code{"W2741809807"}). Duplicates are dropped: each id is returned at
+\item{ids}{Character vector of OpenAlex IDs to retrieve. Can be bare
+(e.g. \code{"W2741809807"}) or long form
+(e.g. \code{"https://openalex.org/W2741809807"}). Duplicates are dropped: each id is returned at
 most once. If the index holds an id in more than one source file, the
 record from the latest \verb{updated_date=} partition is kept.}
 
-\item{project_dir}{Project output directory. Extracted Parquet files are
-written to \verb{<project_dir>/snapshot_extract_<dataset>/}. Only used when
-\code{root_dir} is provided.}
+\item{project_folder}{Project output directory. Extracted Parquet files are
+written to \verb{<project_folder>/snapshot_extract_<dataset>/query=<name>/}.
+Only used when \code{root_dir} is provided.}
 
 \item{data_sets}{Character vector of dataset names to search (e.g.
 \code{c("works", "authors")}). \code{NULL} searches all indexed datasets under
@@ -47,26 +48,25 @@ is \code{NULL} (sequential).}
 
 \item{verbose}{Print progress messages. Default is \code{TRUE}.}
 
-\item{index_file}{Explicit path to an index Parquet file created by
+\item{index_file}{Explicit path to an ID index directory (\verb{<dataset>_id_idx/}) created by
 \code{\link[=build_corpus_index]{build_corpus_index()}}. When provided, \code{root_dir}, \code{data_sets}, and
-\code{project_dir} are ignored.}
+\code{project_folder} are ignored.}
 
 \item{output}{Path to an output directory for writing results as Parquet
-files when using \code{index_file} mode. If \code{NULL} (default), results are
+files (below \verb{query=<name>/}) when using \code{index_file} mode. If \code{NULL} (default), results are
 returned as a data frame. Ignored when \code{root_dir} is used (use
-\code{project_dir} instead). Each source file is written to its own part,
-and a file that fails to read or write is an error, not a warning.}
+\code{project_folder} instead). Each source file is written to its own part,
+and a file that fails to read or write is an error, not a warning.
+
+A works extract written to disk is a corpus: it gets a \verb{_dataset.json}
+(STANDARD D1) naming the snapshot release (its newest \verb{updated_date=}) in
+\code{derived_from}, and its files are in the partition \verb{query=<name>/} (L2)
+with a \verb{_query.json} (Q1).}
 
 \item{backend}{Retained only so that existing calls passing
-\code{backend = "rust"} get an explanatory error. The compiled backend was
-removed in 0.1.0; the package is pure R. \code{"auto"} (the default) and
-\code{"r"} both use the pure-R/DuckDB implementation. \code{"rust"} uses the
-compiled library and is \strong{deprecated}: it writes an unsorted index and
-supports neither \code{columns} nor \code{add_columns}. It will be removed in a
-future release. \code{"auto"} (the default) uses the
-compiled Rust library when it is loaded and the pure-R/DuckDB
-implementation otherwise. \code{"r"} forces pure R and is always available.
-\code{"rust"} forces the compiled path and errors if it is not loaded.}
+\code{backend = "rust"} get an explanatory error: the compiled backend was
+removed in 0.1.0 and the package is pure R. \code{"auto"} (the default) and
+\code{"r"} both use the R/DuckDB implementation.}
 
 \item{columns}{Character vector of columns to return. \code{NULL} (default)
 returns all. Projection matters: reading 2 of 51 columns from a corpus of
@@ -86,14 +86,24 @@ leaves DuckDB's own, which is ~80\% of system RAM \emph{per worker}.}
 private per-worker directory under \code{\link[=tempdir]{tempdir()}}. Workers must not share
 one: concurrent DuckDB instances write colliding
 \code{duckdb_temp_storage_*.tmp} files and corrupt each other's spill.}
+
+\item{name}{Name of the extract: the records are written to the partition
+\verb{query=<name>/} of the output folder (STANDARD L2), with a \verb{_query.json}
+recording the lookup (Q1). A valid folder name; default \code{"snapshot"}.}
 }
 \value{
 \itemize{
 \item \code{index_file} mode, \code{output} not \code{NULL}: invisibly returns \code{output}.
 \item \code{index_file} mode, \code{output} is \code{NULL}: returns a data frame of matching
 records.
-\item \code{root_dir} mode: invisibly returns \code{project_dir}.
+\item \code{root_dir} mode: invisibly returns \code{project_folder}.
 }
+
+OpenAlex entity IDs in the returned or written records are bare
+(\code{"W2741809807"}, ecosystem standard I1): \code{id}, \code{referenced_works},
+\code{related_works} and nested ids. The snapshot itself and its indexes keep
+the URL form; the conversion happens on the way out. Path-like ids
+(\verb{https://openalex.org/domains/2}) are left as they are.
 }
 \description{
 Uses a pre-built index (created by \code{\link[=build_corpus_index]{build_corpus_index()}}) to locate records
@@ -102,7 +112,7 @@ efficiently and extract them from the Parquet corpus.
 \details{
 Paths can be supplied as a \code{root_dir} + \code{data_sets} pair (which
 automatically locates the correct index files and writes output into
-\code{project_dir}) or as an explicit \code{index_file} for direct use.
+\code{project_folder}) or as an explicit \code{index_file} for direct use.
 }
 \examples{
 \dontrun{
@@ -110,7 +120,7 @@ automatically locates the correct index files and writes output into
 lookup_by_id(
   root_dir    = "/Volumes/openalex",
   ids         = c("W2741809807", "W1234567890"),
-  project_dir = "my_project",
+  project_folder = "my_project",
   data_sets   = "works"
 )
 

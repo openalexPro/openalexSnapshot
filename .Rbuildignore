@@ -6,3 +6,5 @@
 ^vignettes$
 ^CITATION\.cff$
 ^\.zenodo\.json$
+^air\.toml$
+^jarl\.toml$

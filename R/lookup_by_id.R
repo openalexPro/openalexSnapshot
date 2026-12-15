@@ -5,19 +5,19 @@
 #'
 #' Paths can be supplied as a `root_dir` + `data_sets` pair (which
 #' automatically locates the correct index files and writes output into
-#' `project_dir`) or as an explicit `index_file` for direct use.
+#' `project_folder`) or as an explicit `index_file` for direct use.
 #'
 #' @param root_dir Root directory containing `parquet/` and the dataset indexes
 #'   produced by [build_corpus_index()]. Index files are expected at
 #'   `<root_dir>/parquet/<dataset>_id_idx/`.
-#' @param ids Character vector of OpenAlex IDs to retrieve. Can be long form
-#'   (e.g. `"https://openalex.org/W2741809807"`) or short form
-#'   (e.g. `"W2741809807"`). Duplicates are dropped: each id is returned at
+#' @param ids Character vector of OpenAlex IDs to retrieve. Can be bare
+#'   (e.g. `"W2741809807"`) or long form
+#'   (e.g. `"https://openalex.org/W2741809807"`). Duplicates are dropped: each id is returned at
 #'   most once. If the index holds an id in more than one source file, the
 #'   record from the latest `updated_date=` partition is kept.
-#' @param project_dir Project output directory. Extracted Parquet files are
-#'   written to `<project_dir>/snapshot_extract_<dataset>/`. Only used when
-#'   `root_dir` is provided.
+#' @param project_folder Project output directory. Extracted Parquet files are
+#'   written to `<project_folder>/snapshot_extract_<dataset>/query=<name>/`.
+#'   Only used when `root_dir` is provided.
 #' @param data_sets Character vector of dataset names to search (e.g.
 #'   `c("works", "authors")`). `NULL` searches all indexed datasets under
 #'   `<root_dir>/parquet/`. Ignored when `index_file` is provided.
@@ -25,19 +25,13 @@
 #'   is `NULL` (sequential).
 #' @param progress Ignored (kept for backward compatibility).
 #' @param verbose Print progress messages. Default is `TRUE`.
-#' @param index_file Explicit path to an index Parquet file created by
+#' @param index_file Explicit path to an ID index directory (`<dataset>_id_idx/`) created by
 #'   [build_corpus_index()]. When provided, `root_dir`, `data_sets`, and
-#'   `project_dir` are ignored.
+#'   `project_folder` are ignored.
 #' @param backend Retained only so that existing calls passing
-#'   `backend = "rust"` get an explanatory error. The compiled backend was
-#'   removed in 0.1.0; the package is pure R. `"auto"` (the default) and
-#'   `"r"` both use the pure-R/DuckDB implementation. `"rust"` uses the
-#'   compiled library and is **deprecated**: it writes an unsorted index and
-#'   supports neither `columns` nor `add_columns`. It will be removed in a
-#'   future release. `"auto"` (the default) uses the
-#'   compiled Rust library when it is loaded and the pure-R/DuckDB
-#'   implementation otherwise. `"r"` forces pure R and is always available.
-#'   `"rust"` forces the compiled path and errors if it is not loaded.
+#'   `backend = "rust"` get an explanatory error: the compiled backend was
+#'   removed in 0.1.0 and the package is pure R. `"auto"` (the default) and
+#'   `"r"` both use the R/DuckDB implementation.
 #' @param memory_limit DuckDB `memory_limit` for each worker. `NULL` (default)
 #'   leaves DuckDB's own, which is ~80% of system RAM *per worker*.
 #' @param temp_dir Root for DuckDB's spill files. `NULL` (default) uses a
@@ -53,17 +47,31 @@
 #'   literals**, matching `openalexPro::pro_request_parquet()`, so a logical
 #'   must be passed as `"TRUE"` and cast by the caller. Requires
 #'   `backend = "r"`.
+#' @param name Name of the extract: the records are written to the partition
+#'   `query=<name>/` of the output folder (STANDARD L2), with a `_query.json`
+#'   recording the lookup (Q1). A valid folder name; default `"snapshot"`.
 #' @param output Path to an output directory for writing results as Parquet
-#'   files when using `index_file` mode. If `NULL` (default), results are
+#'   files (below `query=<name>/`) when using `index_file` mode. If `NULL` (default), results are
 #'   returned as a data frame. Ignored when `root_dir` is used (use
-#'   `project_dir` instead). Each source file is written to its own part,
+#'   `project_folder` instead). Each source file is written to its own part,
 #'   and a file that fails to read or write is an error, not a warning.
+#'
+#' A works extract written to disk is a corpus: it gets a `_dataset.json`
+#' (STANDARD D1) naming the snapshot release (its newest `updated_date=`) in
+#' `derived_from`, and its files are in the partition `query=<name>/` (L2)
+#' with a `_query.json` (Q1).
 #'
 #' @return
 #' * `index_file` mode, `output` not `NULL`: invisibly returns `output`.
 #' * `index_file` mode, `output` is `NULL`: returns a data frame of matching
 #'   records.
-#' * `root_dir` mode: invisibly returns `project_dir`.
+#' * `root_dir` mode: invisibly returns `project_folder`.
+#'
+#' OpenAlex entity IDs in the returned or written records are bare
+#' (`"W2741809807"`, ecosystem standard I1): `id`, `referenced_works`,
+#' `related_works` and nested ids. The snapshot itself and its indexes keep
+#' the URL form; the conversion happens on the way out. Path-like ids
+#' (`https://openalex.org/domains/2`) are left as they are.
 #'
 #' @seealso [build_corpus_index()] for building the required index.
 #'
@@ -76,7 +84,7 @@
 #' lookup_by_id(
 #'   root_dir    = "/Volumes/openalex",
 #'   ids         = c("W2741809807", "W1234567890"),
-#'   project_dir = "my_project",
+#'   project_folder = "my_project",
 #'   data_sets   = "works"
 #' )
 #'
@@ -97,33 +105,39 @@
 #'
 #' @export
 lookup_by_id <- function(
-  root_dir    = NULL,
+  root_dir = NULL,
   ids,
-  project_dir = NULL,
-  data_sets   = NULL,
-  workers     = NULL,
-  progress    = TRUE,
-  verbose     = TRUE,
-  index_file  = NULL,
-  output      = NULL,
-  backend     = c("auto", "r", "rust"),
-  columns     = NULL,
+  project_folder = NULL,
+  data_sets = NULL,
+  workers = NULL,
+  progress = TRUE,
+  verbose = TRUE,
+  index_file = NULL,
+  output = NULL,
+  backend = c("auto", "r", "rust"),
+  columns = NULL,
   add_columns = NULL,
   memory_limit = NULL,
-  temp_dir    = NULL
+  temp_dir = NULL,
+  name = "snapshot"
 ) {
   if (missing(ids) || length(ids) == 0L) {
     stop("'ids' must be provided and non-empty.", call. = FALSE)
   }
+  openalexEcosystemCore::eco_check_name(name)
 
   backend <- .oas_backend(backend)
 
   lookup_one <- function(idx, out) {
     .oas_lookup_one_index(
-      index_file = idx, ids = as.character(ids),
-      columns = columns, add_columns = add_columns,
-      workers = workers, output = out,
-      memory_limit = memory_limit, temp_dir = temp_dir,
+      index_file = idx,
+      ids = as.character(ids),
+      columns = columns,
+      add_columns = add_columns,
+      workers = workers,
+      output = out,
+      memory_limit = memory_limit,
+      temp_dir = temp_dir,
       verbose = isTRUE(verbose)
     )
   }
@@ -133,8 +147,12 @@ lookup_by_id <- function(
     # The R implementation returns a data frame directly. The compiled backend
     # could only write to disk, so this used to detour through a temp
     # directory and read the parquet back; that is gone with it.
-    if (is.null(output)) return(lookup_one(index_file, NULL))
-    lookup_one(index_file, output)
+    if (is.null(output)) {
+      return(lookup_one(index_file, NULL))
+    }
+    lookup_one(index_file, .oas_query_dir(output, name))
+    .oas_write_query_json(output, name, index_file, ids, columns, add_columns)
+    .oas_write_dataset_json(output, index_file)
     return(invisible(output))
   }
 
@@ -149,37 +167,42 @@ lookup_by_id <- function(
   parquet_root <- .oas_parquet_root(root_dir)
 
   if (is.null(data_sets)) {
-    idx_dirs  <- list.dirs(parquet_root, full.names = FALSE, recursive = FALSE)
-    data_sets <- sub("_id_idx$", "", grep("_id_idx$", idx_dirs, value = TRUE))
+    idx_dirs <- list.dirs(parquet_root, full.names = FALSE, recursive = FALSE)
+    data_sets <- sub("_id_idx$", "", grepv("_id_idx$", idx_dirs))
   }
 
   if (length(data_sets) == 0L) {
     stop(
-      "No index files found under ", parquet_root,
+      "No index files found under ",
+      parquet_root,
       ". Run build_corpus_index() first.",
       call. = FALSE
     )
   }
 
-  if (!is.null(project_dir)) {
-    dir.create(project_dir, recursive = TRUE, showWarnings = FALSE)
+  if (!is.null(project_folder)) {
+    dir.create(project_folder, recursive = TRUE, showWarnings = FALSE)
   }
 
   for (ds in data_sets) {
     idx_path <- file.path(parquet_root, paste0(ds, "_id_idx"))
     if (!file.exists(idx_path)) {
-      if (isTRUE(verbose)) message("No index for dataset '", ds, "', skipping.")
+      if (isTRUE(verbose)) {
+        message("No index for dataset '", ds, "', skipping.")
+      }
       next
     }
 
-    ds_output <- if (!is.null(project_dir)) {
-      file.path(project_dir, paste0("snapshot_extract_", ds))
+    ds_output <- if (!is.null(project_folder)) {
+      file.path(project_folder, paste0("snapshot_extract_", ds))
     } else {
-      stop("project_dir must be provided in root_dir mode.", call. = FALSE)
+      stop("project_folder must be provided in root_dir mode.", call. = FALSE)
     }
 
-    lookup_one(idx_path, ds_output)
+    lookup_one(idx_path, .oas_query_dir(ds_output, name))
+    .oas_write_query_json(ds_output, name, idx_path, ids, columns, add_columns)
+    .oas_write_dataset_json(ds_output, idx_path)
   }
 
-  invisible(project_dir)
+  invisible(project_folder)
 }

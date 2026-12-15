@@ -1,85 +1,11 @@
 # utils_duckdb ---
-# Shared internal helpers for the pure-R/DuckDB backend.
+# Internal helpers for the pure-R/DuckDB backend. Connections, SQL literals,
+# DOI and OpenAlex id normalisation come from openalexEcosystemCore (eco_*).
 #
 # openalexSnapshot deliberately takes no openalexPro dependency: it is the
-# offline half of the ecosystem and must not pull in httr2/curl/jqr. The few
-# things it needs from there (the id_block formula) are reimplemented here.
+# offline half of the ecosystem and must not pull in httr2/curl/jqr.
 
 # -- connections ------------------------------------------------------------
-
-#' Open a configured in-memory DuckDB connection
-#'
-#' @param memory_limit DuckDB memory limit, e.g. `"8GB"`. `NULL` for default.
-#' @param temp_dir Spill directory. `NULL` for the DuckDB default.
-#' @param threads Thread count. `NULL` for the DuckDB default.
-#' @param preserve_order Value for `preserve_insertion_order`. Set `FALSE` for
-#'   throughput; set `TRUE` whenever the statement's `ORDER BY` must survive
-#'   into the written parquet, which is what makes row-group pruning work.
-#' @return A DBI connection. The caller is responsible for disconnecting.
-#' @noRd
-#' Default operator
-#'
-#' Defined locally: base R only gained `%||%` in 4.4.
-#'
-#' @keywords internal
-#' @noRd
-`%||%` <- function(x, y) if (is.null(x)) y else x
-
-#' DuckDB driver without the storage-location message
-#'
-#' duckdb >= 2.0.0 announces where it keeps extensions and secrets every
-#' time `duckdb()` has to pick that location itself (up to 60 times per
-#' non-interactive session, and it may prompt to create `~/.duckdb` in an
-#' interactive one). Making the choice explicit silences it. We pick exactly
-#' what duckdb would have picked -- the shared `~/.duckdb` if it exists, a
-#' per-session temporary directory otherwise -- and leave a user's own
-#' choice (`duckdb.home` option, `DUCKDB_R_HOME`) alone. Same as
-#' openalexPro's `.pro_duckdb()`.
-#'
-#' @return A duckdb driver object.
-#' @keywords internal
-#' @noRd
-.oas_duckdb <- function() {
-  user_chose <- !is.null(getOption("duckdb.home")) ||
-    nzchar(Sys.getenv("DUCKDB_R_HOME"))
-  if (user_chose || !"shared_home" %in% names(formals(duckdb::duckdb))) {
-    return(duckdb::duckdb())
-  }
-  duckdb::duckdb(shared_home = dir.exists("~/.duckdb"))
-}
-
-.oas_con <- function(memory_limit = NULL,
-                     temp_dir = NULL,
-                     threads = NULL,
-                     preserve_order = FALSE) {
-  con <- DBI::dbConnect(.oas_duckdb(), read_only = FALSE)
-  DBI::dbExecute(con, paste0(
-    "SET preserve_insertion_order = ", if (isTRUE(preserve_order)) "true" else "false"
-  ))
-  if (!is.null(memory_limit)) {
-    DBI::dbExecute(con, paste0("SET memory_limit = ", .oas_sql_str(memory_limit)))
-  }
-  if (!is.null(threads)) {
-    DBI::dbExecute(con, paste0("SET threads = ", as.integer(threads)))
-  }
-  if (!is.null(temp_dir)) {
-    dir.create(temp_dir, recursive = TRUE, showWarnings = FALSE)
-    DBI::dbExecute(con, paste0("SET temp_directory = ", .oas_sql_str(temp_dir)))
-  }
-  con
-}
-
-#' Quote a value as a SQL string literal
-#' @noRd
-.oas_sql_str <- function(x) {
-  paste0("'", gsub("'", "''", as.character(x), fixed = TRUE), "'")
-}
-
-#' Render a character vector as a SQL list of quoted paths
-#' @noRd
-.oas_sql_paths <- function(paths) {
-  paste0("[", paste(.oas_sql_str(.oas_fwd(paths)), collapse = ", "), "]")
-}
 
 #' Normalise a path to forward slashes (DuckDB wants them on all platforms)
 #' @noRd
@@ -87,23 +13,15 @@
 
 # -- identifiers ------------------------------------------------------------
 
-#' Block number for an OpenAlex ID
+#' OpenAlex IDs to the internal URL form
 #'
-#' `floor(numeric_id / 10000)`, byte-identical to `openalexPro::id_block()` and
-#' to the Rust index builder. Used for the `id_block` column of the ID and DOI
-#' indexes.
-#'
-#' Note this is *not* the citation index's partition key: at
-#' `floor(n / 1e4)` the largest OpenAlex work id yields ~714,000 blocks, which
-#' is unusable as a directory partition. See [build_citation_index()], which
-#' uses `floor(n / block_size)` with `block_size = 1e7`.
-#'
-#' @param ids Character vector of OpenAlex IDs, any form.
-#' @return Integer vector.
+#' The snapshot and its indexes store URL ids, so they are matched in that
+#' form; everything returned or written is bare (STANDARD I1). `openalex:W…` is
+#' accepted.
+#' @return Character vector, `NA` where `x` is not an OpenAlex ID.
 #' @noRd
-.oas_id_block <- function(ids) {
-  numeric_part <- as.numeric(sub(".*?(\\d+)$", "\\1", ids))
-  as.integer(floor(numeric_part / 10000))
+.oas_url_id <- function(x) {
+  eco_oa_id(x, "url")
 }
 
 #' Numeric part of an OpenAlex ID
@@ -112,66 +30,54 @@
   as.numeric(sub(".*?(\\d+)$", "\\1", ids))
 }
 
-#' Normalise OpenAlex IDs to long form
+#' Wrap a query so every OpenAlex entity id in its result is bare (I1)
 #'
-#' Accepts short (`W2741809807`) and long
-#' (`https://openalex.org/W2741809807`) form; the entity letter is upper-cased.
+#' The snapshot stores URL-form ids. This rewrites them at the output
+#' boundary, for every column that can hold one: plain strings (`id`), JSON
+#' text (`referenced_works` in some conversions) and nested lists/structs
+#' (`authorships[].author.id`, `ids.openalex`, ...). Nested columns go through
+#' `to_json()`, the same quoted-string replacement openalexPro applies, and a
+#' cast back to their own type. Columns without a string in them are passed
+#' through untouched.
 #'
-#' @param ids Character vector.
-#' @return Character vector of long-form IDs.
+#' @param con DuckDB connection.
+#' @param query A `SELECT` statement.
+#' @return A `SELECT` statement with the same columns.
 #' @noRd
-.oas_normalize_id <- function(ids) {
-  ids <- trimws(as.character(ids))
-  bare <- sub("^https?://openalex\\.org/", "", ids, ignore.case = TRUE)
-  bare <- sub("^([A-Za-z])", "\\U\\1", bare, perl = TRUE)
-  paste0("https://openalex.org/", bare)
-}
-
-#' Is a string an OpenAlex ID (short or long form)?
-#' @noRd
-.oas_is_id <- function(x) {
-  grepl("^(https?://openalex\\.org/)?[WwAaSsIiCcPpFfTtKkGg][0-9]+$", trimws(x))
+.oas_bare_ids_sql <- function(con, query) {
+  cols <- DBI::dbGetQuery(con, paste0("DESCRIBE ", query))
+  pat <- "'(^|\")https?://openalex\\.org/([A-Za-z][0-9]+)(\"|$)', '\\1\\2\\3', 'gi'"
+  q <- sprintf('"%s"', gsub('"', '""', cols$column_name, fixed = TRUE))
+  ty <- cols$column_type
+  expr <- ifelse(
+    ty == "VARCHAR",
+    sprintf("regexp_replace(%s, %s)", q, pat),
+    ifelse(
+      grepl("VARCHAR|JSON", ty),
+      sprintf(
+        "CAST(CAST(regexp_replace(CAST(to_json(%s) AS VARCHAR), %s) AS JSON) AS %s)",
+        q,
+        pat,
+        ty
+      ),
+      q
+    )
+  )
+  paste0(
+    "SELECT ",
+    paste(expr, "AS", q, collapse = ", "),
+    " FROM (",
+    query,
+    ")"
+  )
 }
 
 # -- DOIs -------------------------------------------------------------------
 
-#' Normalise a DOI to the index key form
-#'
-#' Strips a resolver prefix (`https://doi.org/`, `http://dx.doi.org/`) or a
-#' `doi:` scheme, trims, and lower-cases. All of these normalise to the same
-#' key:
-#'
-#' ```
-#' 10.1016/j.joi.2017.08.007
-#' https://doi.org/10.1016/j.joi.2017.08.007
-#' http://dx.doi.org/10.1016/j.joi.2017.08.007
-#' doi:10.1016/j.joi.2017.08.007
-#' DOI: 10.1016/J.JOI.2017.08.007
-#' ```
-#'
-#' This must stay in exact agreement with the SQL used on the write side by
-#' [build_doi_index()]:
-#' `lower(regexp_replace(doi, '^https?://(dx\\.)?doi\\.org/', ''))`.
-#' `tests/testthat/test-build_doi_index.R` asserts the round trip.
-#'
-#' Deliberately *not* `openalexPro::extract_doi()`: that is an extractor, not a
-#' normaliser. It returns the first DOI-shaped substring of its input, so a
-#' malformed input yields a plausible-looking wrong key rather than an error.
-#'
-#' @param x Character vector.
-#' @return Character vector of bare lower-case DOIs.
-#' @noRd
-.oas_normalize_doi <- function(x) {
-  x <- trimws(as.character(x))
-  x <- sub("^doi:\\s*", "", x, ignore.case = TRUE)
-  x <- sub("^https?://(dx\\.)?doi\\.org/", "", x, ignore.case = TRUE)
-  tolower(trimws(x))
-}
-
 #' Does a string look like a DOI?
 #' @noRd
 .oas_is_doi <- function(x) {
-  grepl("^10\\.[0-9]{4,9}/", .oas_normalize_doi(x))
+  grepl("^10\\.[0-9]{4,9}/", eco_normalize_doi(x))
 }
 
 # -- corpus layout ----------------------------------------------------------
@@ -193,10 +99,16 @@
 #' @return Path to the parquet root.
 #' @noRd
 .oas_parquet_root <- function(path, must_exist = FALSE) {
-  if (is.null(path)) stop("A snapshot path is required.", call. = FALSE)
+  if (is.null(path)) {
+    stop("A snapshot path is required.", call. = FALSE)
+  }
   nested <- file.path(path, "parquet")
-  if (dir.exists(nested)) return(normalizePath(nested))
-  if (dir.exists(path)) return(normalizePath(path))
+  if (dir.exists(nested)) {
+    return(normalizePath(nested))
+  }
+  if (dir.exists(path)) {
+    return(normalizePath(path))
+  }
   if (isTRUE(must_exist)) {
     stop("Snapshot path does not exist: ", path, call. = FALSE)
   }
@@ -206,8 +118,12 @@
 #' List the parquet files of a corpus directory
 #' @noRd
 .oas_corpus_files <- function(corpus_dir) {
-  f <- list.files(corpus_dir, pattern = "\\.parquet$",
-                  recursive = TRUE, full.names = TRUE)
+  f <- list.files(
+    corpus_dir,
+    pattern = "\\.parquet$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
   if (length(f) == 0L) {
     stop("No parquet files found under: ", corpus_dir, call. = FALSE)
   }
@@ -239,7 +155,9 @@
     cur <- c(cur, files[i])
     cur_bytes <- cur_bytes + sizes[i]
   }
-  if (length(cur) > 0L) batches[[length(batches) + 1L]] <- cur
+  if (length(cur) > 0L) {
+    batches[[length(batches) + 1L]] <- cur
+  }
   batches
 }
 
@@ -264,14 +182,21 @@
 #' @noRd
 .oas_derive_block_size <- function(files, target = 300L) {
   probe <- unique(c(utils::head(files, 3L), utils::tail(files, 3L)))
-  con <- .oas_con()
+  con <- eco_con()
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
-  r <- DBI::dbGetQuery(con, paste0(
-    "SELECT min(n) AS lo, max(n) AS hi FROM (SELECT TRY_CAST(",
-    "regexp_extract(id, '([0-9]+)$', 1) AS UBIGINT) AS n FROM read_parquet(",
-    .oas_sql_paths(probe), ", hive_partitioning = false)) WHERE n IS NOT NULL"))
+  r <- DBI::dbGetQuery(
+    con,
+    paste0(
+      "SELECT min(n) AS lo, max(n) AS hi FROM (SELECT TRY_CAST(",
+      "regexp_extract(id, '([0-9]+)$', 1) AS UBIGINT) AS n FROM read_parquet(",
+      eco_sql_list(probe, paths = TRUE),
+      ", hive_partitioning = false)) WHERE n IS NOT NULL"
+    )
+  )
   span <- as.numeric(r$hi[[1L]]) - as.numeric(r$lo[[1L]])
-  if (!is.finite(span) || span <= 0) return(1e7)
+  if (!is.finite(span) || span <= 0) {
+    return(1e7)
+  }
   max(1e4, signif(span / target, 2))
 }
 
@@ -283,13 +208,24 @@
 #' Callers must treat `NA` as "unknown" and not block on it.
 #' @noRd
 .oas_free_bytes <- function(path) {
-  while (!dir.exists(path) && dirname(path) != path) path <- dirname(path)
+  while (!dir.exists(path) && dirname(path) != path) {
+    path <- dirname(path)
+  }
   out <- tryCatch(
-    suppressWarnings(system2("df", c("-Pk", shQuote(path)), stdout = TRUE, stderr = FALSE)),
+    suppressWarnings(system2(
+      "df",
+      c("-Pk", shQuote(path)),
+      stdout = TRUE,
+      stderr = FALSE
+    )),
     error = function(e) NULL
   )
-  if (length(out) < 2L) return(NA_real_)
-  f <- suppressWarnings(as.numeric(strsplit(trimws(out[[2L]]), "\\s+")[[1L]][4L]))
+  if (length(out) < 2L) {
+    return(NA_real_)
+  }
+  f <- suppressWarnings(as.numeric(strsplit(trimws(out[[2L]]), "\\s+")[[1L]][
+    4L
+  ]))
   if (is.na(f)) NA_real_ else f * 1024
 }
 
@@ -305,8 +241,15 @@
 #' @param suffix Index suffix, e.g. `"_id_idx"`.
 #' @noRd
 .oas_default_temp_dir <- function(corpus_dir, suffix) {
-  file.path(tempdir(), paste0(basename(corpus_dir), suffix, "_tmp_",
-                              substr(rlang::hash(corpus_dir), 1L, 12L)))
+  file.path(
+    tempdir(),
+    paste0(
+      basename(corpus_dir),
+      suffix,
+      "_tmp_",
+      substr(rlang::hash(corpus_dir), 1L, 12L)
+    )
+  )
 }
 
 #' Refuse to start a build that cannot fit
@@ -321,20 +264,39 @@
 #' @noRd
 .oas_check_space <- function(temp_dir, need_bytes, what = "index") {
   free <- .oas_free_bytes(temp_dir)
-  if (is.na(free)) return(invisible(NULL))          # unknown: do not block
+  if (is.na(free)) {
+    return(invisible(NULL))
+  } # unknown: do not block
   gb <- function(x) round(x / 1024^3, 1)
   if (free < need_bytes) {
-    stop(sprintf(
-      paste0("Not enough space for the %s under %s: %.1f GB free, ",
-             "an estimated %.1f GB needed.\n",
-             "Pass temp_dir = to a disk with more room. Prefer a fast local ",
-             "disk that is NOT the one holding the corpus -- spill competing ",
-             "with corpus reads is itself a large slowdown."),
-      what, temp_dir, gb(free), gb(need_bytes)), call. = FALSE)
+    stop(
+      sprintf(
+        paste0(
+          "Not enough space for the %s under %s: %.1f GB free, ",
+          "an estimated %.1f GB needed.\n",
+          "Pass temp_dir = to a disk with more room. Prefer a fast local ",
+          "disk that is NOT the one holding the corpus -- spill competing ",
+          "with corpus reads is itself a large slowdown."
+        ),
+        what,
+        temp_dir,
+        gb(free),
+        gb(need_bytes)
+      ),
+      call. = FALSE
+    )
   }
   if (free < need_bytes * 1.5) {
-    warning(sprintf("Only %.1f GB free under %s for the %s (estimated need %.1f GB).",
-                    gb(free), temp_dir, what, gb(need_bytes)), call. = FALSE)
+    warning(
+      sprintf(
+        "Only %.1f GB free under %s for the %s (estimated need %.1f GB).",
+        gb(free),
+        temp_dir,
+        what,
+        gb(need_bytes)
+      ),
+      call. = FALSE
+    )
   }
   invisible(NULL)
 }
@@ -386,7 +348,8 @@
     stop(
       "This corpus stores `referenced_works` as JSON text, which needs ",
       "DuckDB's `json` extension. It could not be loaded:\n  ",
-      sub("\n.*", "", status), "\n\n",
+      sub("\n.*", "", status),
+      "\n\n",
       "Install it once on this machine, in any R session with network ",
       "access:\n",
       "  con <- DBI::dbConnect(duckdb::duckdb())\n",
@@ -401,19 +364,27 @@
 
 .oas_refs_expr <- function(con, files, alias = "w") {
   probe <- unique(c(files[1L], files[length(files)]))
-  encs <- vapply(probe, function(f) {
-    ty <- DBI::dbGetQuery(con, paste0(
-      "SELECT column_type FROM (DESCRIBE SELECT referenced_works FROM read_parquet(",
-      .oas_sql_str(.oas_fwd(f)), ") LIMIT 0)"
-    ))$column_type[[1L]]
-    if (grepl("\\[\\]$", ty)) {
-      "native_list"
-    } else if (toupper(ty) %in% c("VARCHAR", "JSON")) {
-      "json_varchar"
-    } else {
-      stop("Unsupported referenced_works column type: ", ty, call. = FALSE)
-    }
-  }, character(1))
+  encs <- vapply(
+    probe,
+    function(f) {
+      ty <- DBI::dbGetQuery(
+        con,
+        paste0(
+          "SELECT column_type FROM (DESCRIBE SELECT referenced_works FROM read_parquet(",
+          eco_sql_str(.oas_fwd(f)),
+          ") LIMIT 0)"
+        )
+      )$column_type[[1L]]
+      if (grepl("\\[\\]$", ty)) {
+        "native_list"
+      } else if (toupper(ty) %in% c("VARCHAR", "JSON")) {
+        "json_varchar"
+      } else {
+        stop("Unsupported referenced_works column type: ", ty, call. = FALSE)
+      }
+    },
+    character(1)
+  )
 
   if (length(unique(encs)) > 1L) {
     stop(
@@ -441,7 +412,10 @@
 #' Written *last* by a builder: its presence is what marks the index complete.
 #' @noRd
 .oas_write_index_meta <- function(path, meta) {
-  arrow::write_parquet(as.data.frame(meta), file.path(path, "_index_meta.parquet"))
+  arrow::write_parquet(
+    as.data.frame(meta),
+    file.path(path, "_index_meta.parquet")
+  )
   invisible(file.path(path, "_index_meta.parquet"))
 }
 
@@ -454,7 +428,9 @@
 #' @noRd
 .oas_read_index_meta <- function(path) {
   f <- file.path(path, "_index_meta.parquet")
-  if (!file.exists(f)) return(NULL)
+  if (!file.exists(f)) {
+    return(NULL)
+  }
   as.data.frame(arrow::read_parquet(f, mmap = FALSE))
 }
 
@@ -463,34 +439,57 @@
 #' Distinguishes "absent" from "present but incomplete" - the latter means an
 #' interrupted build, and the message says so.
 #' @noRd
-.oas_require_index <- function(path, kind, builder, hint_arg = "root_dir", hint_val = NULL) {
-  cls <- c(paste0("openalexSnapshot_missing_", kind, "_index"),
-           "openalexSnapshot_missing_index")
-  call_hint <- sprintf("%s(%s = \"%s\")", builder, hint_arg,
-                       if (is.null(hint_val)) "<snapshot>" else hint_val)
+.oas_require_index <- function(
+  path,
+  kind,
+  builder,
+  hint_arg = "root_dir",
+  hint_val = NULL
+) {
+  cls <- c(
+    paste0("openalexSnapshot_missing_", kind, "_index"),
+    "openalexSnapshot_missing_index"
+  )
+  call_hint <- sprintf(
+    "%s(%s = \"%s\")",
+    builder,
+    hint_arg,
+    hint_val %||% "<snapshot>"
+  )
 
   if (kind %in% c("citation", "id")) {
     if (!dir.exists(path)) {
       rlang::abort(
-        c(x = sprintf("No %s index at %s.", kind, path),
-          i = sprintf("Build it with %s.", call_hint)),
-        class = cls, index_path = path, builder = builder
+        c(
+          x = sprintf("No %s index at %s.", kind, path),
+          i = sprintf("Build it with %s.", call_hint)
+        ),
+        class = cls,
+        index_path = path,
+        builder = builder
       )
     }
     if (!file.exists(file.path(path, "_index_meta.parquet"))) {
       rlang::abort(
-        c(x = sprintf("The %s index at %s appears incomplete.", kind, path),
+        c(
+          x = sprintf("The %s index at %s appears incomplete.", kind, path),
           i = "_index_meta.parquet is missing, which means an interrupted build.",
-          i = sprintf("Re-run %s with overwrite = TRUE.", builder)),
+          i = sprintf("Re-run %s with overwrite = TRUE.", builder)
+        ),
         class = c("openalexSnapshot_incomplete_index", cls),
-        index_path = path, builder = builder
+        index_path = path,
+        builder = builder
       )
     }
   } else if (!file.exists(path)) {
     rlang::abort(
-      c(x = sprintf("No %s index at %s.", kind, path),
-        i = sprintf("Build it with %s.", call_hint)),
-      class = cls, index_path = path, builder = builder
+      c(
+        x = sprintf("No %s index at %s.", kind, path),
+        i = sprintf("Build it with %s.", call_hint)
+      ),
+      class = cls,
+      index_path = path,
+      builder = builder
     )
   }
   invisible(path)
@@ -520,4 +519,84 @@
     )
   }
   "r"
+}
+
+#' Release of a snapshot dataset: its newest `updated_date=` partition
+#'
+#' Deterministic, unlike the index build time, and it names the state of the
+#' data. `NULL` when the folder has no such partitions.
+#' @noRd
+.oas_snapshot_release <- function(corpus_dir) {
+  d <- list.dirs(corpus_dir, full.names = FALSE, recursive = FALSE)
+  d <- sub("^updated_date=", "", grepv("^updated_date=", d))
+  if (length(d)) max(d)
+}
+
+#' Write `_dataset.json` for a works extract (STANDARD D1, T2)
+#'
+#' Only works extracts are corpora; extracts of other entities get none.
+#' @noRd
+.oas_write_dataset_json <- function(output, index_file) {
+  if (
+    !dir.exists(output) || sub("_id_idx$", "", basename(index_file)) != "works"
+  ) {
+    return(invisible(NULL))
+  }
+  meta <- .oas_read_index_meta(index_file)
+  release <- if (!is.null(meta$corpus_dir)) {
+    .oas_snapshot_release(meta$corpus_dir[[1L]])
+  }
+  openalexEcosystemCore::write_dataset_json(
+    output,
+    "openalexSnapshot",
+    utils::packageVersion("openalexSnapshot"),
+    "snapshot",
+    id_format = "<id>",
+    partition_keys = "query",
+    derived_from = list(c(
+      list(source = "openalex-snapshot"),
+      if (!is.null(release)) list(release = release)
+    ))
+  )
+}
+
+#' The partition folder of an extract (STANDARD L2)
+#' @noRd
+.oas_query_dir <- function(output, name) {
+  file.path(output, paste0("query=", name))
+}
+
+#' Write `_query.json` of an extract (STANDARD Q1)
+#'
+#' Records what was looked up, so the extract can be repeated: the index, the
+#' snapshot release, the ids, and the projection.
+#' @noRd
+.oas_write_query_json <- function(
+  output,
+  name,
+  index_file,
+  ids,
+  columns,
+  add_columns
+) {
+  dir <- .oas_query_dir(output, name)
+  if (!dir.exists(dir)) {
+    return(invisible(NULL))
+  }
+  meta <- .oas_read_index_meta(index_file)
+  release <- if (!is.null(meta$corpus_dir)) {
+    .oas_snapshot_release(meta$corpus_dir[[1L]])
+  }
+  openalexEcosystemCore::eco_write_query_json(
+    list(
+      source = "openalex-snapshot",
+      release = release,
+      index = normalizePath(index_file, winslash = "/", mustWork = FALSE),
+      ids = I(unique(as.character(ids))),
+      columns = if (!is.null(columns)) I(columns),
+      add_columns = add_columns
+    ),
+    dir,
+    package = "openalexSnapshot"
+  )
 }

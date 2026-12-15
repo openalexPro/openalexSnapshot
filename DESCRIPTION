@@ -16,9 +16,11 @@ License: MIT + file LICENSE
 URL: https://github.com/openalexPro/openalexSnapshot, https://openalexpro.github.io/openalexSnapshot/, https://doi.org/10.5281/zenodo.20448992
 BugReports: https://github.com/openalexPro/openalexSnapshot/issues
 Additional_repositories: https://openalexpro.r-universe.dev
+Remotes:
+    openalexPro/openalexEcosystemCore
 Encoding: UTF-8
 Depends:
-    R (>= 4.1.0)
+    R (>= 4.5)
 Imports:
     arrow,
     DBI,
@@ -26,9 +28,11 @@ Imports:
     duckdb,
     future,
     future.apply,
+    openalexEcosystemCore,
     progressr,
     rlang
 Suggests:
+    jsonlite,
     knitr,
     pak,
     quarto,
@@ -37,5 +41,6 @@ Suggests:
     withr
 VignetteBuilder: quarto
 Config/testthat/edition: 3
+Config/openalexPro/standard: 0.2
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.0.0

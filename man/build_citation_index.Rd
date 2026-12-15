@@ -16,7 +16,7 @@ build_citation_index(
   compression = "zstd",
   overwrite = FALSE,
   verbose = TRUE,
-  corpus_dir = NULL
+  corpus = NULL
 )
 }
 \arguments{
@@ -74,10 +74,10 @@ roughly six times slower overall. Raise this only alongside
 
 \item{verbose}{Print progress.}
 
-\item{corpus_dir}{Explicit path to a single dataset Parquet directory.}
+\item{corpus}{Explicit path to a single dataset Parquet directory.}
 }
 \value{
-Invisibly, the path to the index directory (\code{corpus_dir} mode) or
+Invisibly, the path to the index directory (\code{corpus} mode) or
 \code{root_dir}.
 }
 \description{

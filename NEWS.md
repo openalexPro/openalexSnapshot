@@ -1,5 +1,47 @@
 # openalexSnapshot (development version)
 
+* **Breaking:** a works extract written by `lookup_by_id()` (and so by
+  `lookup_by_doi()`, `get_cited()` and `get_citing()` with `output`) is a corpus
+  that follows STANDARD L2 and Q1: its records are in the partition
+  `query=<name>/` of the output folder, with a `_query.json` recording the
+  lookup (snapshot release, index, ids, columns). New argument
+  `lookup_by_id(name = "snapshot")`. Several extracts with different names can
+  share one output folder; an existing `query=<name>/` is still refused.
+* A works extract written by `lookup_by_id()` (and so `get_cited()`/`get_citing()`
+  with `return = "records"` and `output`) carries a `_dataset.json` (STANDARD D1, T2),
+  recording the snapshot release (its newest `updated_date=` partition) in
+  `derived_from`.
+* Agent skill `openalex-snapshot` in `inst/skills` (STANDARD P11,
+  openalexPro/openalexPro_Ecosystem#7); install it with
+  `openalexEcosystemCore::skill_install(which = "packages")`.
+* **Breaking:** argument names follow STANDARD P10 (openalexPro/openalexPro_Ecosystem#8):
+  `build_citation_index(corpus)`, `build_corpus_index(corpus)` and
+  `build_doi_index(corpus)` (was `corpus_dir`); `lookup_by_id(project_folder)`
+  (was `project_dir`).
+* Uses the shared helpers of openalexEcosystemCore
+  (openalexPro/openalexPro_Ecosystem#8). Visible changes: an `NA` in
+  `add_columns` becomes SQL `NULL` instead of the string `"NA"`; an empty
+  DOI passed to `doi_to_id()` gives `doi = NA` instead of `""`; and
+  `lookup_by_id()` drops values that are not OpenAlex IDs before the lookup
+  (they matched nothing before either, but were counted in the message).
+* **Breaking:** OpenAlex IDs in everything returned or written are now bare
+  (`W2741809807`, ecosystem standard 0.2, rule I1), not
+  `https://openalex.org/W2741809807`: records from `lookup_by_id()` /
+  `lookup_by_doi()` (`id`, `referenced_works`, `related_works`, nested ids
+  such as `authorships[].author.id`, in returned data frames and written
+  Parquet), `get_citing()` / `get_cited()` edges and ids, and
+  `doi_to_id()`. Path-like ids (`https://openalex.org/domains/2`) are
+  unchanged. Inputs may be bare, `openalex:` or URL form. The snapshot and
+  existing indexes keep URL ids and need no rebuild; the conversion happens on
+  output (openalexPro/openalexPro_Ecosystem#8).
+* Requires R >= 4.5, the ecosystem minimum (openalexPro/openalexPro_Ecosystem#8).
+* Breaking: the option `openalexSnapshot.check_index_staleness` is replaced by
+  the openalexEcosystemCore setting `check_index_staleness`; set it with
+  `openalexEcosystemCore::eco_set("openalexSnapshot", check_index_staleness = FALSE)`
+  (saved across sessions; `.save = FALSE` for this session only) or the
+  environment variable `OPENALEXSNAPSHOT_CHECK_INDEX_STALENESS`. The package
+  now imports openalexEcosystemCore (openalexPro/openalexPro_Ecosystem#8).
+
 # openalexSnapshot 0.3.6
 
 - DuckDB connections no longer print duckdb 2.0's "storing downloaded
