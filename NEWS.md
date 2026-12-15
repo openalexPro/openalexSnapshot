@@ -1,3 +1,5 @@
+# openalexSnapshot (development version)
+
 # openalexSnapshot 0.4.0
 
 * **Breaking:** a works extract written by `lookup_by_id()` (and so by
