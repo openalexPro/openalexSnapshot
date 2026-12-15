@@ -23,7 +23,7 @@ build_citation_index(
   compression = "zstd",
   overwrite = FALSE,
   verbose = TRUE,
-  corpus_dir = NULL
+  corpus = NULL
 )
 ```
 
@@ -105,13 +105,13 @@ build_citation_index(
 
   Print progress.
 
-- corpus_dir:
+- corpus:
 
   Explicit path to a single dataset Parquet directory.
 
 ## Value
 
-Invisibly, the path to the index directory (`corpus_dir` mode) or
+Invisibly, the path to the index directory (`corpus` mode) or
 `root_dir`.
 
 ## Details

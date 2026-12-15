@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">openalexSnapshot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,9 +35,23 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/v0.3.6/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.4.0" id="openalexsnapshot-040">openalexSnapshot 0.4.0<a class="anchor" aria-label="anchor" href="#openalexsnapshot-040"></a></h2>
+<ul><li>
+<strong>Breaking:</strong> a works extract written by <code><a href="../reference/lookup_by_id.html">lookup_by_id()</a></code> (and so by <code><a href="../reference/lookup_by_doi.html">lookup_by_doi()</a></code>, <code><a href="../reference/get_citing.html">get_cited()</a></code> and <code><a href="../reference/get_citing.html">get_citing()</a></code> with <code>output</code>) is a corpus that follows STANDARD L2 and Q1: its records are in the partition <code>query=&lt;name&gt;/</code> of the output folder, with a <code>_query.json</code> recording the lookup (snapshot release, index, ids, columns). New argument <code>lookup_by_id(name = "snapshot")</code>. Several extracts with different names can share one output folder; an existing <code>query=&lt;name&gt;/</code> is still refused.</li>
+<li>A works extract written by <code><a href="../reference/lookup_by_id.html">lookup_by_id()</a></code> (and so <code><a href="../reference/get_citing.html">get_cited()</a></code>/<code><a href="../reference/get_citing.html">get_citing()</a></code> with <code>return = "records"</code> and <code>output</code>) carries a <code>_dataset.json</code> (STANDARD D1, T2), recording the snapshot release (its newest <code>updated_date=</code> partition) in <code>derived_from</code>.</li>
+<li>Agent skill <code>openalex-snapshot</code> in <code>inst/skills</code> (STANDARD P11, openalexPro/openalexPro_Ecosystem#7); install it with <code>openalexEcosystemCore::skill_install(which = "packages")</code>.</li>
+<li>
+<strong>Breaking:</strong> argument names follow STANDARD P10 (openalexPro/openalexPro_Ecosystem#8): <code>build_citation_index(corpus)</code>, <code>build_corpus_index(corpus)</code> and <code>build_doi_index(corpus)</code> (was <code>corpus_dir</code>); <code>lookup_by_id(project_folder)</code> (was <code>project_dir</code>).</li>
+<li>Uses the shared helpers of openalexEcosystemCore (openalexPro/openalexPro_Ecosystem#8). Visible changes: an <code>NA</code> in <code>add_columns</code> becomes SQL <code>NULL</code> instead of the string <code>"NA"</code>; an empty DOI passed to <code><a href="../reference/doi_to_id.html">doi_to_id()</a></code> gives <code>doi = NA</code> instead of <code>""</code>; and <code><a href="../reference/lookup_by_id.html">lookup_by_id()</a></code> drops values that are not OpenAlex IDs before the lookup (they matched nothing before either, but were counted in the message).</li>
+<li>
+<strong>Breaking:</strong> OpenAlex IDs in everything returned or written are now bare (<code>W2741809807</code>, ecosystem standard 0.2, rule I1), not <code>https://openalex.org/W2741809807</code>: records from <code><a href="../reference/lookup_by_id.html">lookup_by_id()</a></code> / <code><a href="../reference/lookup_by_doi.html">lookup_by_doi()</a></code> (<code>id</code>, <code>referenced_works</code>, <code>related_works</code>, nested ids such as <code>authorships[].author.id</code>, in returned data frames and written Parquet), <code><a href="../reference/get_citing.html">get_citing()</a></code> / <code><a href="../reference/get_citing.html">get_cited()</a></code> edges and ids, and <code><a href="../reference/doi_to_id.html">doi_to_id()</a></code>. Path-like ids (<code>https://openalex.org/domains/2</code>) are unchanged. Inputs may be bare, <code>openalex:</code> or URL form. The snapshot and existing indexes keep URL ids and need no rebuild; the conversion happens on output (openalexPro/openalexPro_Ecosystem#8).</li>
+<li>Requires R &gt;= 4.5, the ecosystem minimum (openalexPro/openalexPro_Ecosystem#8).</li>
+<li>Breaking: the option <code>openalexSnapshot.check_index_staleness</code> is replaced by the openalexEcosystemCore setting <code>check_index_staleness</code>; set it with <code>openalexEcosystemCore::eco_set("openalexSnapshot", check_index_staleness = FALSE)</code> (saved across sessions; <code>.save = FALSE</code> for this session only) or the environment variable <code>OPENALEXSNAPSHOT_CHECK_INDEX_STALENESS</code>. The package now imports openalexEcosystemCore (openalexPro/openalexPro_Ecosystem#8).</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.6" id="openalexsnapshot-036">openalexSnapshot 0.3.6<a class="anchor" aria-label="anchor" href="#openalexsnapshot-036"></a></h2>
 <ul><li>DuckDB connections no longer print duckdb 2.0’s “storing downloaded extensions and secrets under ~/.duckdb” message (up to 60 times per run), and no longer ask to create <code>~/.duckdb</code> in interactive sessions. The location duckdb would choose itself is passed explicitly (<code>~/.duckdb</code> if it exists, a temporary directory otherwise); a <code>duckdb.home</code> option or <code>DUCKDB_R_HOME</code> you set is still respected (openalexPro/openalexPro#88).</li>

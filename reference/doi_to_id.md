@@ -54,7 +54,7 @@ A data frame with one row per input, in input order:
 
 - id:
 
-  The OpenAlex ID in long form, or `NA` if unresolved
+  The bare OpenAlex ID (`"W2741809807"`), or `NA` if unresolved
 
 A data frame rather than a bare vector, because the caller needs to know
 *which* inputs failed to resolve.

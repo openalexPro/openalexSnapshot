@@ -50,7 +50,7 @@ get_cited(
   Character **vector** of one or more keypapers. Forms may be mixed
   freely in a single call:
 
-  - short OpenAlex ID, `"W3045921891"`
+  - bare OpenAlex ID, `"W3045921891"`
 
   - long OpenAlex ID, `"https://openalex.org/W3045921891"`
 
@@ -69,11 +69,11 @@ get_cited(
 
   What to return:
 
-  - `"edges"` (default) – a data frame of `from`/`to` long-form IDs,
-    where a row `A, B` means **A cites B**. This keeps the mapping
-    between each keypaper and its neighbours, which a flat ID vector
-    would lose when `keypaper` has length \> 1, and it is directly
-    `rbind`-able into a snowball edge set.
+  - `"edges"` (default) – a data frame of `from`/`to` bare OpenAlex IDs
+    (`"W3045921891"`), where a row `A, B` means **A cites B**. This
+    keeps the mapping between each keypaper and its neighbours, which a
+    flat ID vector would lose when `keypaper` has length \> 1, and it is
+    directly `rbind`-able into a snowball edge set.
 
   - `"ids"` – the unique non-keypaper endpoint, as a character vector.
 
@@ -150,6 +150,11 @@ keypaper's own `referenced_works` column, so it uses the ID index alone.
 answer directly – `cited_by_api_url` is a URL – so it needs the inverted
 index from
 [`build_citation_index()`](https://openalexpro.github.io/openalexSnapshot/reference/build_citation_index.md).
+
+`get_citing()` warns when the citation index was built from a different
+number of files than the corpus now has. Turn the check off with
+`openalexEcosystemCore::eco_set("openalexSnapshot", check_index_staleness = FALSE)`
+(saved across sessions; add `.save = FALSE` for this session only).
 
 ## See also
 

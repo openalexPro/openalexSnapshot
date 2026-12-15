@@ -9,7 +9,7 @@ with or without a resolver prefix; all of these resolve identically:"></head><bo
 
     <a class="navbar-brand me-2" href="../index.html">openalexSnapshot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,7 +37,7 @@ with or without a resolver prefix; all of these resolve identically:"></head><bo
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Resolve DOIs to OpenAlex IDs offline</h1>
-      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/v0.3.6/R/doi_to_id.R" class="external-link"><code>R/doi_to_id.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/main/R/doi_to_id.R" class="external-link"><code>R/doi_to_id.R</code></a></small>
       <div class="d-none name"><code>doi_to_id.Rd</code></div>
     </div>
 
@@ -92,7 +92,8 @@ parquet directory itself.</p></dd>
 <dd><p>Its normalised key</p></dd>
 
 <dt>id</dt>
-<dd><p>The OpenAlex ID in long form, or <code>NA</code> if unresolved</p></dd>
+<dd><p>The bare OpenAlex ID (<code>"W2741809807"</code>), or <code>NA</code> if
+unresolved</p></dd>
 
 
 </dl><p>A data frame rather than a bare vector, because the caller needs to know

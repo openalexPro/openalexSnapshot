@@ -18,7 +18,7 @@ build_corpus_index(
   block_size = NULL,
   overwrite = FALSE,
   verbose = TRUE,
-  corpus_dir = NULL,
+  corpus = NULL,
   backend = c("auto", "r", "rust")
 )
 ```
@@ -36,7 +36,7 @@ build_corpus_index(
   Character vector of dataset names to index (e.g.
   `c("works", "authors")`). `NULL` indexes all datasets found under
   `<root_dir>/parquet/`, skipping hidden folders and index folders
-  (names ending in `_idx`). Ignored when `corpus_dir` is provided.
+  (names ending in `_idx`). Ignored when `corpus` is provided.
 
 - workers:
 
@@ -85,7 +85,7 @@ build_corpus_index(
 
   Print progress messages. Default is `TRUE`.
 
-- corpus_dir:
+- corpus:
 
   Explicit path to a single dataset Parquet directory (e.g.
   `"/Volumes/openalex/parquet/works"`). The index is written as a
@@ -95,21 +95,14 @@ build_corpus_index(
 - backend:
 
   Retained only so that existing calls passing `backend = "rust"` get an
-  explanatory error. The compiled backend was removed in 0.1.0; the
+  explanatory error: the compiled backend was removed in 0.1.0 and the
   package is pure R. `"auto"` (the default) and `"r"` both use the
-  pure-R/DuckDB implementation. `"rust"` uses the compiled library and
-  is **deprecated**: it writes an unsorted index and supports neither
-  `columns` nor `add_columns`. It will be removed in a future release.
-  `"auto"` (the default) uses the compiled Rust library when it is
-  loaded and the pure-R/DuckDB implementation otherwise, so behaviour is
-  unchanged for an installed binary. `"r"` forces pure R and is always
-  available. `"rust"` forces the compiled path and errors if it is not
-  loaded.
+  R/DuckDB implementation.
 
 ## Value
 
-When `corpus_dir` is provided, invisibly returns the path to the created
-index file. When `root_dir` is used, invisibly returns `root_dir`.
+When `corpus` is provided, invisibly returns the path to the created
+index directory. When `root_dir` is used, invisibly returns `root_dir`.
 
 ## Details
 
@@ -121,8 +114,8 @@ The function uses a two-stage approach:
 2.  Combine the per-file shard indexes into a single Parquet index.
 
 Paths can be supplied as a single `root_dir` (which iterates over all
-requested `data_sets`) or as an explicit `corpus_dir` pointing to a
-single dataset directory.
+requested `data_sets`) or as an explicit `corpus` pointing to a single
+dataset directory.
 
 A hive-partitioned directory, not a single file:
 

@@ -17,7 +17,7 @@ build_doi_index(
   compression = "zstd",
   overwrite = FALSE,
   verbose = TRUE,
-  corpus_dir = NULL
+  corpus = NULL
 )
 ```
 
@@ -71,14 +71,14 @@ build_doi_index(
 
   Print progress.
 
-- corpus_dir:
+- corpus:
 
   Explicit path to a single dataset Parquet directory. When given,
   `root_dir` and `data_sets` are ignored.
 
 ## Value
 
-Invisibly, the path to the index file (`corpus_dir` mode) or `root_dir`.
+Invisibly, the path to the index file (`corpus` mode) or `root_dir`.
 
 ## Details
 

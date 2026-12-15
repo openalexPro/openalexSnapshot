@@ -11,7 +11,7 @@ using lookup_by_id()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">openalexSnapshot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,7 +39,7 @@ using lookup_by_id()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Build a Parquet ID-lookup index</h1>
-      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/v0.3.6/R/build_corpus_index.R" class="external-link"><code>R/build_corpus_index.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/main/R/build_corpus_index.R" class="external-link"><code>R/build_corpus_index.R</code></a></small>
       <div class="d-none name"><code>build_corpus_index.Rd</code></div>
     </div>
 
@@ -61,7 +61,7 @@ using <code><a href="lookup_by_id.html">lookup_by_id()</a></code>.</p>
 <span>  block_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  corpus_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  corpus <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  backend <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"r"</span>, <span class="st">"rust"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -80,7 +80,7 @@ by the snapshot conversion pipeline. If provided, the index for each dataset in
 <dd><p>Character vector of dataset names to index (e.g.
 <code>c("works", "authors")</code>). <code>NULL</code> indexes all datasets found under
 <code>&lt;root_dir&gt;/parquet/</code>, skipping hidden folders and index folders
-(names ending in <code>_idx</code>). Ignored when <code>corpus_dir</code> is provided.</p></dd>
+(names ending in <code>_idx</code>). Ignored when <code>corpus</code> is provided.</p></dd>
 
 
 <dt id="arg-workers">workers<a class="anchor" aria-label="anchor" href="#arg-workers"></a></dt>
@@ -128,7 +128,7 @@ almost nothing. Pass a value explicitly to override.</p></dd>
 <dd><p>Print progress messages. Default is <code>TRUE</code>.</p></dd>
 
 
-<dt id="arg-corpus-dir">corpus_dir<a class="anchor" aria-label="anchor" href="#arg-corpus-dir"></a></dt>
+<dt id="arg-corpus">corpus<a class="anchor" aria-label="anchor" href="#arg-corpus"></a></dt>
 <dd><p>Explicit path to a single dataset Parquet directory (e.g.
 <code>"/Volumes/openalex/parquet/works"</code>). The index is written as a sibling
 directory: <code>&lt;parent&gt;/&lt;basename&gt;_id_idx/</code>. When this is provided,
@@ -137,22 +137,15 @@ directory: <code>&lt;parent&gt;/&lt;basename&gt;_id_idx/</code>. When this is pr
 
 <dt id="arg-backend">backend<a class="anchor" aria-label="anchor" href="#arg-backend"></a></dt>
 <dd><p>Retained only so that existing calls passing
-<code>backend = "rust"</code> get an explanatory error. The compiled backend was
-removed in 0.1.0; the package is pure R. <code>"auto"</code> (the default) and
-<code>"r"</code> both use the pure-R/DuckDB implementation. <code>"rust"</code> uses the
-compiled library and is <strong>deprecated</strong>: it writes an unsorted index and
-supports neither <code>columns</code> nor <code>add_columns</code>. It will be removed in a
-future release. <code>"auto"</code> (the default) uses the
-compiled Rust library when it is loaded and the pure-R/DuckDB
-implementation otherwise, so behaviour is unchanged for an installed
-binary. <code>"r"</code> forces pure R and is always available. <code>"rust"</code> forces the
-compiled path and errors if it is not loaded.</p></dd>
+<code>backend = "rust"</code> get an explanatory error: the compiled backend was
+removed in 0.1.0 and the package is pure R. <code>"auto"</code> (the default) and
+<code>"r"</code> both use the R/DuckDB implementation.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>When <code>corpus_dir</code> is provided, invisibly returns the path to the
-created index file. When <code>root_dir</code> is used, invisibly returns <code>root_dir</code>.</p>
+    <p>When <code>corpus</code> is provided, invisibly returns the path to the
+created index directory. When <code>root_dir</code> is used, invisibly returns <code>root_dir</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -160,7 +153,7 @@ created index file. When <code>root_dir</code> is used, invisibly returns <code>
 resume support).</p></li>
 <li><p>Combine the per-file shard indexes into a single Parquet index.</p></li>
 </ol><p>Paths can be supplied as a single <code>root_dir</code> (which iterates over all
-requested <code>data_sets</code>) or as an explicit <code>corpus_dir</code> pointing to a single
+requested <code>data_sets</code>) or as an explicit <code>corpus</code> pointing to a single
 dataset directory.</p>
 <p>A hive-partitioned directory, not a single file:</p>
 <p></p><div class="sourceCode"><pre><code><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>works_id_idx<span class="sc">/</span></span>

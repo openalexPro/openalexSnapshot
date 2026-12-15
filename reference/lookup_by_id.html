@@ -9,7 +9,7 @@ efficiently and extract them from the Parquet corpus."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">openalexSnapshot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,7 +37,7 @@ efficiently and extract them from the Parquet corpus."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Look up records by OpenAlex ID</h1>
-      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/v0.3.6/R/lookup_by_id.R" class="external-link"><code>R/lookup_by_id.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/main/R/lookup_by_id.R" class="external-link"><code>R/lookup_by_id.R</code></a></small>
       <div class="d-none name"><code>lookup_by_id.Rd</code></div>
     </div>
 
@@ -51,7 +51,7 @@ efficiently and extract them from the Parquet corpus.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">lookup_by_id</span><span class="op">(</span></span>
 <span>  root_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">ids</span>,</span>
-<span>  project_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  project_folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  data_sets <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  workers <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  progress <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -62,7 +62,8 @@ efficiently and extract them from the Parquet corpus.</p>
 <span>  columns <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  add_columns <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  memory_limit <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  temp_dir <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  temp_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  name <span class="op">=</span> <span class="st">"snapshot"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -77,17 +78,17 @@ produced by <code><a href="build_corpus_index.html">build_corpus_index()</a></co
 
 
 <dt id="arg-ids">ids<a class="anchor" aria-label="anchor" href="#arg-ids"></a></dt>
-<dd><p>Character vector of OpenAlex IDs to retrieve. Can be long form
-(e.g. <code>"https://openalex.org/W2741809807"</code>) or short form
-(e.g. <code>"W2741809807"</code>). Duplicates are dropped: each id is returned at
+<dd><p>Character vector of OpenAlex IDs to retrieve. Can be bare
+(e.g. <code>"W2741809807"</code>) or long form
+(e.g. <code>"https://openalex.org/W2741809807"</code>). Duplicates are dropped: each id is returned at
 most once. If the index holds an id in more than one source file, the
 record from the latest <code>updated_date=</code> partition is kept.</p></dd>
 
 
-<dt id="arg-project-dir">project_dir<a class="anchor" aria-label="anchor" href="#arg-project-dir"></a></dt>
+<dt id="arg-project-folder">project_folder<a class="anchor" aria-label="anchor" href="#arg-project-folder"></a></dt>
 <dd><p>Project output directory. Extracted Parquet files are
-written to <code>&lt;project_dir&gt;/snapshot_extract_&lt;dataset&gt;/</code>. Only used when
-<code>root_dir</code> is provided.</p></dd>
+written to <code>&lt;project_folder&gt;/snapshot_extract_&lt;dataset&gt;/query=&lt;name&gt;/</code>.
+Only used when <code>root_dir</code> is provided.</p></dd>
 
 
 <dt id="arg-data-sets">data_sets<a class="anchor" aria-label="anchor" href="#arg-data-sets"></a></dt>
@@ -110,30 +111,28 @@ is <code>NULL</code> (sequential).</p></dd>
 
 
 <dt id="arg-index-file">index_file<a class="anchor" aria-label="anchor" href="#arg-index-file"></a></dt>
-<dd><p>Explicit path to an index Parquet file created by
+<dd><p>Explicit path to an ID index directory (<code>&lt;dataset&gt;_id_idx/</code>) created by
 <code><a href="build_corpus_index.html">build_corpus_index()</a></code>. When provided, <code>root_dir</code>, <code>data_sets</code>, and
-<code>project_dir</code> are ignored.</p></dd>
+<code>project_folder</code> are ignored.</p></dd>
 
 
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
 <dd><p>Path to an output directory for writing results as Parquet
-files when using <code>index_file</code> mode. If <code>NULL</code> (default), results are
+files (below <code>query=&lt;name&gt;/</code>) when using <code>index_file</code> mode. If <code>NULL</code> (default), results are
 returned as a data frame. Ignored when <code>root_dir</code> is used (use
-<code>project_dir</code> instead). Each source file is written to its own part,
-and a file that fails to read or write is an error, not a warning.</p></dd>
+<code>project_folder</code> instead). Each source file is written to its own part,
+and a file that fails to read or write is an error, not a warning.</p>
+<p>A works extract written to disk is a corpus: it gets a <code>_dataset.json</code>
+(STANDARD D1) naming the snapshot release (its newest <code>updated_date=</code>) in
+<code>derived_from</code>, and its files are in the partition <code>query=&lt;name&gt;/</code> (L2)
+with a <code>_query.json</code> (Q1).</p></dd>
 
 
 <dt id="arg-backend">backend<a class="anchor" aria-label="anchor" href="#arg-backend"></a></dt>
 <dd><p>Retained only so that existing calls passing
-<code>backend = "rust"</code> get an explanatory error. The compiled backend was
-removed in 0.1.0; the package is pure R. <code>"auto"</code> (the default) and
-<code>"r"</code> both use the pure-R/DuckDB implementation. <code>"rust"</code> uses the
-compiled library and is <strong>deprecated</strong>: it writes an unsorted index and
-supports neither <code>columns</code> nor <code>add_columns</code>. It will be removed in a
-future release. <code>"auto"</code> (the default) uses the
-compiled Rust library when it is loaded and the pure-R/DuckDB
-implementation otherwise. <code>"r"</code> forces pure R and is always available.
-<code>"rust"</code> forces the compiled path and errors if it is not loaded.</p></dd>
+<code>backend = "rust"</code> get an explanatory error: the compiled backend was
+removed in 0.1.0 and the package is pure R. <code>"auto"</code> (the default) and
+<code>"r"</code> both use the R/DuckDB implementation.</p></dd>
 
 
 <dt id="arg-columns">columns<a class="anchor" aria-label="anchor" href="#arg-columns"></a></dt>
@@ -162,6 +161,12 @@ private per-worker directory under <code><a href="https://rdrr.io/r/base/tempfil
 one: concurrent DuckDB instances write colliding
 <code>duckdb_temp_storage_*.tmp</code> files and corrupt each other's spill.</p></dd>
 
+
+<dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
+<dd><p>Name of the extract: the records are written to the partition
+<code>query=&lt;name&gt;/</code> of the output folder (STANDARD L2), with a <code>_query.json</code>
+recording the lookup (Q1). A valid folder name; default <code>"snapshot"</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -169,13 +174,18 @@ one: concurrent DuckDB instances write colliding
 <ul><li><p><code>index_file</code> mode, <code>output</code> not <code>NULL</code>: invisibly returns <code>output</code>.</p></li>
 <li><p><code>index_file</code> mode, <code>output</code> is <code>NULL</code>: returns a data frame of matching
 records.</p></li>
-<li><p><code>root_dir</code> mode: invisibly returns <code>project_dir</code>.</p></li>
-</ul></div>
+<li><p><code>root_dir</code> mode: invisibly returns <code>project_folder</code>.</p></li>
+</ul><p>OpenAlex entity IDs in the returned or written records are bare
+(<code>"W2741809807"</code>, ecosystem standard I1): <code>id</code>, <code>referenced_works</code>,
+<code>related_works</code> and nested ids. The snapshot itself and its indexes keep
+the URL form; the conversion happens on the way out. Path-like ids
+(<code>https://openalex.org/domains/2</code>) are left as they are.</p>
+    </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Paths can be supplied as a <code>root_dir</code> + <code>data_sets</code> pair (which
 automatically locates the correct index files and writes output into
-<code>project_dir</code>) or as an explicit <code>index_file</code> for direct use.</p>
+<code>project_folder</code>) or as an explicit <code>index_file</code> for direct use.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -189,7 +199,7 @@ automatically locates the correct index files and writes output into
 <span class="r-in"><span><span class="fu">lookup_by_id</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  root_dir    <span class="op">=</span> <span class="st">"/Volumes/openalex"</span>,</span></span>
 <span class="r-in"><span>  ids         <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"W2741809807"</span>, <span class="st">"W1234567890"</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  project_dir <span class="op">=</span> <span class="st">"my_project"</span>,</span></span>
+<span class="r-in"><span>  project_folder <span class="op">=</span> <span class="st">"my_project"</span>,</span></span>
 <span class="r-in"><span>  data_sets   <span class="op">=</span> <span class="st">"works"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>

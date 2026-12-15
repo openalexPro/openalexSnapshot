@@ -11,7 +11,7 @@ against a local snapshot."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">openalexSnapshot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,7 +39,7 @@ against a local snapshot."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Find the works citing, or cited by, given keypapers</h1>
-      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/v0.3.6/R/get_citing.R" class="external-link"><code>R/get_citing.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/main/R/get_citing.R" class="external-link"><code>R/get_citing.R</code></a></small>
       <div class="d-none name"><code>get_citing.Rd</code></div>
     </div>
 
@@ -93,7 +93,7 @@ against a local snapshot.</p>
 
 <dl><dt id="arg-keypaper">keypaper<a class="anchor" aria-label="anchor" href="#arg-keypaper"></a></dt>
 <dd><p>Character <strong>vector</strong> of one or more keypapers. Forms may be
-mixed freely in a single call:</p><ul><li><p>short OpenAlex ID, <code>"W3045921891"</code></p></li>
+mixed freely in a single call:</p><ul><li><p>bare OpenAlex ID, <code>"W3045921891"</code></p></li>
 <li><p>long OpenAlex ID, <code>"https://openalex.org/W3045921891"</code></p></li>
 <li><p>bare DOI, <code>"10.1016/j.joi.2017.08.007"</code></p></li>
 <li><p>DOI with resolver, <code>"https://doi.org/10.7717/peerj.4375"</code></p></li>
@@ -106,7 +106,8 @@ parquet directory itself.</p></dd>
 
 
 <dt id="arg-return">return<a class="anchor" aria-label="anchor" href="#arg-return"></a></dt>
-<dd><p>What to return:</p><ul><li><p><code>"edges"</code> (default) – a data frame of <code>from</code>/<code>to</code> long-form IDs, where
+<dd><p>What to return:</p><ul><li><p><code>"edges"</code> (default) – a data frame of <code>from</code>/<code>to</code> bare OpenAlex IDs
+(<code>"W3045921891"</code>), where
 a row <code>A, B</code> means <strong>A cites B</strong>. This keeps the mapping between each
 keypaper and its neighbours, which a flat ID vector would lose when
 <code>keypaper</code> has length &gt; 1, and it is directly <code>rbind</code>-able into a
@@ -184,6 +185,10 @@ own <code>referenced_works</code> column, so it uses the ID index alone. <code>g
 asks the opposite question, which the snapshot does not answer directly –
 <code>cited_by_api_url</code> is a URL – so it needs the inverted index from
 <code><a href="build_citation_index.html">build_citation_index()</a></code>.</p>
+<p><code>get_citing()</code> warns when the citation index was built from a different
+number of files than the corpus now has. Turn the check off with
+<code>openalexEcosystemCore::eco_set("openalexSnapshot", check_index_staleness = FALSE)</code>
+(saved across sessions; add <code>.save = FALSE</code> for this session only).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

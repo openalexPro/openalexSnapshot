@@ -39,7 +39,7 @@ adds another 100–200 GB depending on compression settings.
 
 ### Software Requirements
 
-- **R** (\>= 4.1.2)
+- **R** (\>= 4.5)
 - **openalexSnapshot**: This package (see installation below)
 - **AWS CLI**: For downloading the snapshot from S3
 
@@ -58,7 +58,7 @@ For the development version:
 ``` r
 
 # install.packages("pak")
-pak::pak("rkrug/openalexSnapshot")
+pak::pak("openalexPro/openalexSnapshot")
 ```
 
 #### Installing AWS CLI
@@ -208,9 +208,9 @@ library(openalexSnapshot)
 # Extract specific works — output written to a temp directory
 out_dir <- tempfile()
 lookup_by_id(
-  index_file = "/Volumes/external-drive/openalex/parquet/works_id_idx.parquet",
+  index_file = "/Volumes/external-drive/openalex/parquet/works_id_idx",
   ids        = c("W2741809807", "W2100837269"),
-  output_dir = out_dir
+  output     = out_dir
 )
 
 # Read the results
@@ -220,7 +220,8 @@ works <- open_dataset(out_dir) |> collect()
 
 IDs can be supplied in short form (`"W2741809807"`) or long form
 (`"https://openalex.org/W2741809807"`); both are accepted and normalised
-automatically.
+automatically. IDs in the results are always bare (`"W2741809807"`), as
+the ecosystem standard requires.
 
 ### Direct DuckDB Queries
 
@@ -305,10 +306,11 @@ starting.
 **Out of memory**: Reduce memory usage:
 
 ``` r
+
+build_corpus_index(
   root_dir     = "/Volumes/external-drive/openalex",
   workers      = 1,
-  profile      = "safe",
-  memory_limit = 4000
+  memory_limit = "4GB"
 )
 ```
 

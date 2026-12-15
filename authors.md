@@ -8,17 +8,17 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/openalexPro/openalexSnapshot/blob/v0.3.6/inst/CITATION)
+[`inst/CITATION`](https://github.com/openalexPro/openalexSnapshot/blob/main/inst/CITATION)
 
 Krug, R. M. (2026). openalexSnapshot: OpenAlex Bulk Snapshot Conversion,
-Indexing, and Record Extraction. R package version 0.3.6.
+Indexing, and Record Extraction. R package version 0.4.0.
 https://doi.org/10.5281/zenodo.20448992
 
     @Manual{openalexSnapshot,
       title = {{openalexSnapshot}: OpenAlex Bulk Snapshot Conversion, Indexing, and Record Extraction},
       author = {Rainer M Krug},
       year = {2026},
-      note = {R package version 0.3.6},
+      note = {R package version 0.4.0},
       doi = {10.5281/zenodo.20448992},
       url = {https://github.com/openalexPro/openalexSnapshot},
     }

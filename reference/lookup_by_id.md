@@ -10,7 +10,7 @@ to locate records efficiently and extract them from the Parquet corpus.
 lookup_by_id(
   root_dir = NULL,
   ids,
-  project_dir = NULL,
+  project_folder = NULL,
   data_sets = NULL,
   workers = NULL,
   progress = TRUE,
@@ -21,7 +21,8 @@ lookup_by_id(
   columns = NULL,
   add_columns = NULL,
   memory_limit = NULL,
-  temp_dir = NULL
+  temp_dir = NULL,
+  name = "snapshot"
 )
 ```
 
@@ -36,17 +37,18 @@ lookup_by_id(
 
 - ids:
 
-  Character vector of OpenAlex IDs to retrieve. Can be long form (e.g.
-  `"https://openalex.org/W2741809807"`) or short form (e.g.
-  `"W2741809807"`). Duplicates are dropped: each id is returned at most
-  once. If the index holds an id in more than one source file, the
-  record from the latest `updated_date=` partition is kept.
+  Character vector of OpenAlex IDs to retrieve. Can be bare (e.g.
+  `"W2741809807"`) or long form (e.g.
+  `"https://openalex.org/W2741809807"`). Duplicates are dropped: each id
+  is returned at most once. If the index holds an id in more than one
+  source file, the record from the latest `updated_date=` partition is
+  kept.
 
-- project_dir:
+- project_folder:
 
   Project output directory. Extracted Parquet files are written to
-  `<project_dir>/snapshot_extract_<dataset>/`. Only used when `root_dir`
-  is provided.
+  `<project_folder>/snapshot_extract_<dataset>/query=<name>/`. Only used
+  when `root_dir` is provided.
 
 - data_sets:
 
@@ -69,30 +71,32 @@ lookup_by_id(
 
 - index_file:
 
-  Explicit path to an index Parquet file created by
+  Explicit path to an ID index directory (`<dataset>_id_idx/`) created
+  by
   [`build_corpus_index()`](https://openalexpro.github.io/openalexSnapshot/reference/build_corpus_index.md).
-  When provided, `root_dir`, `data_sets`, and `project_dir` are ignored.
+  When provided, `root_dir`, `data_sets`, and `project_folder` are
+  ignored.
 
 - output:
 
-  Path to an output directory for writing results as Parquet files when
-  using `index_file` mode. If `NULL` (default), results are returned as
-  a data frame. Ignored when `root_dir` is used (use `project_dir`
-  instead). Each source file is written to its own part, and a file that
-  fails to read or write is an error, not a warning.
+  Path to an output directory for writing results as Parquet files
+  (below `query=<name>/`) when using `index_file` mode. If `NULL`
+  (default), results are returned as a data frame. Ignored when
+  `root_dir` is used (use `project_folder` instead). Each source file is
+  written to its own part, and a file that fails to read or write is an
+  error, not a warning.
+
+  A works extract written to disk is a corpus: it gets a `_dataset.json`
+  (STANDARD D1) naming the snapshot release (its newest `updated_date=`)
+  in `derived_from`, and its files are in the partition `query=<name>/`
+  (L2) with a `_query.json` (Q1).
 
 - backend:
 
   Retained only so that existing calls passing `backend = "rust"` get an
-  explanatory error. The compiled backend was removed in 0.1.0; the
+  explanatory error: the compiled backend was removed in 0.1.0 and the
   package is pure R. `"auto"` (the default) and `"r"` both use the
-  pure-R/DuckDB implementation. `"rust"` uses the compiled library and
-  is **deprecated**: it writes an unsorted index and supports neither
-  `columns` nor `add_columns`. It will be removed in a future release.
-  `"auto"` (the default) uses the compiled Rust library when it is
-  loaded and the pure-R/DuckDB implementation otherwise. `"r"` forces
-  pure R and is always available. `"rust"` forces the compiled path and
-  errors if it is not loaded.
+  R/DuckDB implementation.
 
 - columns:
 
@@ -122,6 +126,13 @@ lookup_by_id(
   share one: concurrent DuckDB instances write colliding
   `duckdb_temp_storage_*.tmp` files and corrupt each other's spill.
 
+- name:
+
+  Name of the extract: the records are written to the partition
+  `query=<name>/` of the output folder (STANDARD L2), with a
+  `_query.json` recording the lookup (Q1). A valid folder name; default
+  `"snapshot"`.
+
 ## Value
 
 - `index_file` mode, `output` not `NULL`: invisibly returns `output`.
@@ -129,13 +140,19 @@ lookup_by_id(
 - `index_file` mode, `output` is `NULL`: returns a data frame of
   matching records.
 
-- `root_dir` mode: invisibly returns `project_dir`.
+- `root_dir` mode: invisibly returns `project_folder`.
+
+OpenAlex entity IDs in the returned or written records are bare
+(`"W2741809807"`, ecosystem standard I1): `id`, `referenced_works`,
+`related_works` and nested ids. The snapshot itself and its indexes keep
+the URL form; the conversion happens on the way out. Path-like ids
+(`https://openalex.org/domains/2`) are left as they are.
 
 ## Details
 
 Paths can be supplied as a `root_dir` + `data_sets` pair (which
 automatically locates the correct index files and writes output into
-`project_dir`) or as an explicit `index_file` for direct use.
+`project_folder`) or as an explicit `index_file` for direct use.
 
 ## See also
 
@@ -150,7 +167,7 @@ if (FALSE) { # \dontrun{
 lookup_by_id(
   root_dir    = "/Volumes/openalex",
   ids         = c("W2741809807", "W1234567890"),
-  project_dir = "my_project",
+  project_folder = "my_project",
   data_sets   = "works"
 )
 

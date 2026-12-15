@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">openalexSnapshot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,7 +35,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>CLAUDE.md</h1>
-      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/v0.3.6/CLAUDE.md" class="external-link"><code>CLAUDE.md</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/openalexPro/openalexSnapshot/blob/main/CLAUDE.md" class="external-link"><code>CLAUDE.md</code></a></small>
     </div>
 
 <div id="claudemd" class="section level1">
@@ -105,8 +105,10 @@
 <div class="section level2">
 <h2 id="key-conventions">Key Conventions<a class="anchor" aria-label="anchor" href="#key-conventions"></a></h2>
 <ul><li>
-<code>root_dir</code> is the standard top-level directory parameter (consistent with openalexPro’s <code>project_dir</code> convention for API work)</li>
+<code>root_dir</code> is the standard top-level directory parameter (consistent with openalexPro’s <code>project_folder</code> convention for API work)</li>
 <li>OpenAlex IDs accepted in both short form (<code>W2741809807</code>) and long form (<code>https://openalex.org/W2741809807</code>)</li>
+<li>
+<strong>Output IDs are bare</strong> (STANDARD 0.2, I1). The snapshot and all indexes keep URL ids (<code>.oas_normalize_id()</code> is the internal match key, and the cite index builds URLs); conversion happens only at the output boundary: <code>.oas_bare_ids_sql()</code> wraps every record query in <code><a href="reference/lookup_by_id.html">lookup_by_id()</a></code> (strings, JSON text, and nested columns via <code>to_json()</code> + cast back to their type), <code>.oas_bare_id()</code> for edges and <code><a href="reference/doi_to_id.html">doi_to_id()</a></code>. Path-like ids stay URLs. <code><a href="reference/lookup_by_id.html">lookup_by_id()</a></code> matches both forms, so an index over a bare-id corpus works too</li>
 <li>Index files live alongside the dataset Parquet directory. Two shapes:
 <ul><li>
 <code>&lt;dataset&gt;_doi_idx.parquet</code> — a single sorted <strong>file</strong>
